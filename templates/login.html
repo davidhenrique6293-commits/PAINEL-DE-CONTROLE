@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Login - Painel</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <div class="login-container">
+      <h2>Entrar</h2>
+      {% if error %}
+        <div class="error">{{ error }}</div>
+      {% endif %}
+      <form method="post" action="{{ url_for('login') }}?as=aluno">
+        <input type="hidden" name="as" value="aluno">
+    <label for="email">Email</label>
+  <input id="email" name="email" value="{{ email or '' }}" required>
+        <label for="password">Senha</label>
+        <input id="password" name="password" type="password" required>
+        <div id="sala-block" class="sala-block" style="display:none; margin-top:8px;">
+          <label for="sala">Sala</label>
+          {% if allowed_salas %}
+            <select id="sala" name="sala">
+              <option value="">Escolha uma sala</option>
+              {% for s in allowed_salas %}
+                <option value="{{ s }}">{{ s }}</option>
+              {% endfor %}
+            </select>
+          {% else %}
+            <input id="sala" name="sala">
+          {% endif %}
+        </div>
+        <button type="submit">Entrar</button>
+      </form>
+  <p style="margin-top:12px; text-align:center;">Não tem conta? <a href="{{ url_for('signup') }}">Crie uma aqui</a></p>
+  <p style="margin-top:8px; text-align:center;">
+    <a href="{{ url_for('login') }}" style="display:inline-block;padding:8px 12px;border-radius:6px;border:1px solid #ddd;background:#fff;color:#333;text-decoration:none;">Voltar</a>
+  </p>
+  <script id="login-context" type="application/json">{{ {'show_sala': show_sala|default(false), 'email': email|default(''), 'allowed_salas': allowed_salas|default([]) }|tojson }}</script>
+      <script>
+        (function(){
+          try{
+            var ctxEl = document.getElementById('login-context');
+            var ctx = ctxEl ? JSON.parse(ctxEl.textContent) : {show_sala:false, email:''};
+            if(ctx.show_sala){
+              var block = document.getElementById('sala-block');
+              if(block) block.style.display = 'block';
+              var salaEl = document.getElementById('sala');
+              if(salaEl) salaEl.focus();
+            }
+            // adicionar listener para verificar email sem submeter
+            var emailInput = document.getElementById('email');
+            if(emailInput){
+              emailInput.addEventListener('blur', function(){
+                var v = emailInput.value && emailInput.value.trim();
+                if(!v) return;
+                fetch('/api/check_email?email=' + encodeURIComponent(v)).then(function(r){ return r.json() }).then(function(j){
+                  if(j && j.needs_sala){
+                    var block = document.getElementById('sala-block');
+                    if(block) block.style.display = 'block';
+                    var salaEl = document.getElementById('sala');
+                    if(salaEl) salaEl.focus();
+                  }
+                }).catch(function(){/*ignore*/});
+              });
+            }
+          }catch(e){
+            // se algo falhar, não quebrar o carregamento da página
+            console.warn('login-context parse error', e);
+          }
+        })();
+      </script>
+    </div>
+  </body>
+  <style>
+    .login-container { max-width:360px;margin:80px auto;padding:20px;border:1px solid #ddd;border-radius:8px;background:white }
+    .login-container h2{margin-top:0}
+    .login-container label{display:block;margin-top:8px}
+    .login-container input{width:100%;padding:8px;margin-top:4px}
+    .login-container button{margin-top:12px;padding:8px 12px}
+    .error{color:#b00;margin-bottom:8px}
+  </style>
+</html>

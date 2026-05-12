@@ -1,0 +1,347 @@
+<style>
+.conteudo-detalhes-container { background: #f8fafc; border-radius: 12px; padding: 18px; margin: 20px 0; }
+.conteudo-detalhes-header { display:flex;align-items:flex-start;justify-content:space-between;gap:12px; }
+.conteudo-detalhes-header h1{margin:0;font-size:24px}
+.conteudo-detalhes-badge{background:#6d28d9;color:#fff;padding:6px 12px;border-radius:12px;font-weight:700}
+.conteudo-detalhes-body{background:#fff;border-radius:8px;padding:18px;margin-top:12px}
+.question-block{border:1px solid #eef2ff;border-radius:8px;padding:12px;margin-bottom:12px;position:relative}
+.question-points{position:absolute;right:12px;top:12px;background:#eef2ff;color:#1e3a8a;padding:6px 8px;border-radius:8px;font-weight:700;font-size:13px}
+.awarded-badge{position:absolute;right:12px;top:46px;padding:6px 8px;border-radius:8px;font-weight:700;font-size:13px;color:#fff}
+.question-block h4{margin:0 0 8px 0}
+.choice-item{display:flex;align-items:center;gap:8px;margin:6px 0}
+.answer-area{width:100%;min-height:88px;padding:8px;border:1px solid #e6eef8;border-radius:6px}
+.take-footer{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+.btn-primary{background:linear-gradient(90deg,#2563eb,#1e40af);color:#fff;padding:10px 14px;border-radius:6px;border:none;cursor:pointer}
+.btn-ghost{background:transparent;border:1px solid #e5e7eb;padding:8px 12px;border-radius:6px;cursor:pointer}
+.submission-result{margin-top:12px;padding:12px;border-radius:8px;background:#0f172a;color:#fff}
+@media (max-width:768px){ .conteudo-detalhes-header{flex-direction:column} }
+</style>
+
+<section class="conteudo-detalhes-container">
+  <div class="conteudo-detalhes-header">
+    <div>
+      <h1>{{ item['title'] }}</h1>
+      {% if item.get('materia') %}<div style="color:#374151;margin-top:6px;"><strong>Matéria:</strong> {{ item['materia'] }}</div>{% endif %}
+      {% if item.get('review_account') %}
+        <div style="margin-top:8px;padding:8px;border-radius:8px;background:#f1f5f9;color:#0f172a;font-size:14px">Revisão de: <strong>{{ item.review_account.name or 'Aluno' }}</strong> — Sala: <strong>{{ item.review_account.sala or 'N/A' }}</strong> — Conta: <small style="color:#475569">{{ item.review_account.email or '' }}</small></div>
+      {% endif %}
+    </div>
+    <div class="conteudo-detalhes-badge">Prova</div>
+  </div>
+
+  <div class="conteudo-detalhes-body">
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+      {% if item.get('start_date') %}<div><strong>Início:</strong> {{ item['start_date']|fmt_date }}</div>{% endif %}
+      {% if item.get('due_date') %}<div><strong>Prazo:</strong> {{ item['due_date']|fmt_date }}</div>{% endif %}
+      {% if item.get('author') %}<div><strong>Autor:</strong> {{ item['author'] }}</div>{% endif %}
+    </div>
+
+    {% if item.get('body') %}
+      <div style="margin-bottom:12px;color:#374151;white-space:pre-wrap">{{ item['body'] }}</div>
+    {% endif %}
+
+    <form id="takeProvaForm">
+      <input type="hidden" name="content_id" value="{{ item['id'] }}" />
+
+      {% set qlist = item.get('questions_list') or [] %}
+      {% if qlist and qlist|length > 0 %}
+        {% for q in qlist %}
+          {% set q_index = loop.index0 %}
+          <div class="question-block" data-qindex="{{ q_index }}" data-qtype="{{ q.type }}" data-correct="{{ q.get('correct') if q.get('correct') is not none else '' }}" data-points="{{ q.get('points') or 0 }}">
+            <h4>{{ loop.index }}.</h4>
+            {% if q.get('points') is not none %}
+              <div class="question-points">{{ q.points }} pts</div>
+            {% endif %}
+            {% set display = q.enunciado if q.get('enunciado') else (q.get('text') if q.get('text') else '') %}
+            {% if display %}
+              {% if '<img' in display or '<figure' in display %}
+                <div style="white-space:pre-wrap;margin-bottom:8px">{{ display|safe }}</div>
+                {# mídia já embutida no enunciado; não renderizar q.media novamente #}
+              {% else %}
+                <div style="white-space:pre-wrap;margin-bottom:8px">{{ display }}</div>
+                {% if q.media %}
+                  <div style="margin-bottom:8px">{{ q.media|safe }}{% if q.source %}<div style="font-size:13px;color:#6b7280;margin-top:6px">{{ q.source }}</div>{% endif %}</div>
+                {% endif %}
+              {% endif %}
+            {% else %}
+              <div style="white-space:pre-wrap;margin-bottom:8px">(sem enunciado)</div>
+            {% endif %}
+            <div style="color:#6b7280;font-size:13px;margin-bottom:8px">Tipo: {{ 'Assinalar' if q.type == 'assinalar' else 'Por extenso' }}</div>
+            {% if q.type == 'assinalar' %}
+              <div class="choices">
+                {% for c in q.choices %}
+                  {% set is_correct = (q.get('correct') is not none and q.get('correct') == loop.index0) %}
+                  {% set student_answer = q.get('answer') is not none and (q.get('answer')|string == loop.index0|string) %}
+                  {% set lbl_style = '' %}
+                  {% set span_style = '' %}
+                  {% if item.get('review_submission') %}
+                    {% if student_answer and is_correct %}
+                      {% set lbl_style = 'background:#ecfdf5;border-radius:6px;padding:6px;' %}
+                      {% set span_style = 'color:#065f46;font-weight:700' %}
+                    {% elif student_answer and not is_correct %}
+                      {% set lbl_style = 'background:#fff1f2;border-radius:6px;padding:6px;' %}
+                      {% set span_style = 'color:#991b1b;font-weight:700' %}
+                    {% elif is_correct and (not student_answer) and item.get('review_submission') %}
+                      {% set lbl_style = 'background:#ecfdf5;border-radius:6px;padding:6px;' %}
+                      {% set span_style = 'color:#065f46' %}
+                    {% endif %}
+                  {% endif %}
+                  <label class="choice-item" style="{{ lbl_style }}"><input type="radio" name="q_{{ q_index }}" value="{{ loop.index0 }}" {% if student_answer %}checked{% endif %} {% if item.get('review_submission') %}disabled{% endif %}> <span style="{{ span_style }}">{{ c }}{% if (session.get('is_admin') or item.get('review_submission')) and is_correct %} (correta){% endif %}</span></label>
+                {% endfor %}
+                
+              </div>
+            {% else %}
+              <div>
+                <textarea class="answer-area" name="q_{{ q_index }}" placeholder="Escreva sua resposta aqui..." {% if item.get('review_submission') %}readonly{% endif %}>{{ q.get('answer') or '' }}</textarea>
+                {% if item.get('review_submission') and session.get('is_admin') %}
+                  <div style="margin-top:8px;display:flex;align-items:center;gap:8px">
+                    <label style="font-size:13px;color:#475569">Pontos atribuídos pelo professor:</label>
+                    <input type="number" step="0.5" class="openPointsInput" data-qindex="{{ q_index }}" value="{{ q.get('awarded_points') if q.get('awarded_points') is not none else 0 }}" style="width:100px;padding:6px;border:1px solid #e6e9ef;border-radius:6px" />
+                  </div>
+                {% endif %}
+                {% if (session.get('is_admin') or item.get('review_submission')) and q.expected %}
+                  <div style="margin-top:8px;color:#475569;font-size:13px"><strong>Resposta esperada:</strong> {{ q.expected }}</div>
+                {% endif %}
+
+                {% if item.get('review_submission') and (q.get('awarded_points') is not none) and q.type != 'assinalar' %}
+                  {% set awarded = q.get('awarded_points') %}
+                  {% set maxpts = q.get('points') or 0 %}
+                  {% if awarded is not none %}
+                    {% if awarded < maxpts %}
+                      <div class="awarded-badge" style="background:#ef4444">{{ awarded }} pts</div>
+                    {% else %}
+                      <div class="awarded-badge" style="background:#10b981">{{ awarded }} pts</div>
+                    {% endif %}
+                  {% endif %}
+                {% endif %}
+
+              </div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <div style="color:#6b7280;">Nenhuma questão disponível para esta prova.</div>
+      {% endif %}
+
+      {% if item.get('review_submission') and session.get('is_admin') %}
+        <div style="margin:12px 0;padding:12px;border:1px dashed #e6e9ef;border-radius:8px;background:#fff;">
+          <label style="display:block;margin-bottom:8px"><strong>Enviar nota final calculada</strong></label>
+          <button type="button" id="saveScoreBtn" class="btn btn-primary">Enviar nota</button>
+          <span id="saveScoreStatus" style="margin-left:12px;color:#6b7280"></span>
+
+          
+          <div id="confirmScoreModal" style="display:none;position:fixed;left:50%;top:40%;transform:translateX(-50%);width:360px;max-width:90%;background:#fff;padding:14px;border-radius:8px;box-shadow:0 8px 30px rgba(2,6,23,0.2);z-index:15000;">
+            <div id="confirmScoreText" style="margin-bottom:12px;color:#0f172a"></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px">
+              <button type="button" id="cancelConfirmScoreBtn" class="btn">Cancelar</button>
+              <button type="button" id="confirmSaveScoreBtn" class="btn btn-primary">Salvar nota</button>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+
+      <div class="take-footer">
+        <div style="color:#64748b;font-size:13px">Boa prova! Preencha e clique em entregar quando terminar.</div>
+        <div>
+          <button type="button" id="cancelTakeBtn" class="btn-ghost">Voltar</button>
+          {% if not session.get('is_admin') and not item.get('review_submission') %}
+            <button type="submit" id="submitTakeBtn" class="btn-primary">Entregar prova</button>
+          {% endif %}
+        </div>
+      </div>
+    </form>
+
+    <div id="submissionResult" style="display:none;" class="submission-result"></div>
+
+    
+    <div id="confirmSubmitModal" style="display:none;position:fixed;left:50%;top:40%;transform:translateX(-50%);width:420px;max-width:95%;background:#fff;padding:18px;border-radius:8px;box-shadow:0 10px 30px rgba(2,6,23,0.18);z-index:16000;">
+      <div style="margin-bottom:12px;font-weight:700;font-size:16px;color:#0f172a">Confirmar entrega</div>
+      <div id="confirmSubmitText" style="color:#475569;margin-bottom:16px">Tem certeza de que deseja entregar esta prova? Depois de entregue você não poderá refazê-la.</div>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button type="button" id="cancelSubmitConfirmBtn" class="btn">Cancelar</button>
+        <button type="button" id="confirmSubmitBtn" class="btn btn-primary">Confirmar entrega</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+(function(){
+  try{
+    var form = document.getElementById('takeProvaForm');
+    var submitBtn = document.getElementById('submitTakeBtn');
+    var cancelBtn = document.getElementById('cancelTakeBtn');
+    var resultBox = document.getElementById('submissionResult');
+    cancelBtn && cancelBtn.addEventListener('click', function(){ try{ window.carregarConteudo('/conteudo/provas'); }catch(e){ window.location.href = '/provas'; } });
+
+    if (form) {
+      var confirmSubmitModal = document.getElementById('confirmSubmitModal');
+      var confirmSubmitBtn = document.getElementById('confirmSubmitBtn');
+      var cancelSubmitConfirmBtn = document.getElementById('cancelSubmitConfirmBtn');
+      var pendingSubmission = null;
+
+      function showSubmitModal(){ if (confirmSubmitModal) confirmSubmitModal.style.display = 'block'; }
+      function hideSubmitModal(){ if (confirmSubmitModal) confirmSubmitModal.style.display = 'none'; }
+
+      function sendSubmission(out, cb){
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Enviando...'; }
+        fetch('/api/entregar/prova', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+          body: JSON.stringify(out)
+        }).then(function(resp){
+          if (!resp.ok) return resp.json().then(function(js){ throw js; }).catch(function(){ throw resp; });
+          return resp.json();
+        }).then(function(js){
+          resultBox.style.display = 'block';
+          resultBox.textContent = (js && js.message) ? js.message : 'Prova entregue.';
+        }).catch(function(err){
+          resultBox.style.display = 'block';
+          try{
+            resultBox.innerHTML = '<div style="font-weight:700;margin-bottom:8px">Entrega simulada</div><pre style="white-space:pre-wrap;color:#fff;font-size:13px">' + JSON.stringify(out, null, 2) + '</pre>';
+          }catch(e){ resultBox.textContent = 'Prova entregue (simulado).'; }
+        }).finally(function(){ if (submitBtn) submitBtn.disabled = true; if (typeof cb === 'function') cb(); });
+      }
+
+      form.addEventListener('submit', function(ev){
+        ev.preventDefault();
+        // coletar respostas e guardar para submissão após confirmação
+        var fd = new FormData(form);
+        var out = { content_id: fd.get('content_id'), answers: [] };
+        for (var pair of fd.entries()){
+          var k = pair[0]; var v = pair[1];
+          if (k.indexOf('q_') === 0) {
+            out.answers.push({ qname: k, value: v });
+          }
+        }
+        pendingSubmission = out;
+        showSubmitModal();
+      });
+
+      if (cancelSubmitConfirmBtn) cancelSubmitConfirmBtn.addEventListener('click', function(){ hideSubmitModal(); if (submitBtn) submitBtn.disabled = false; });
+      if (confirmSubmitBtn) confirmSubmitBtn.addEventListener('click', function(){
+        try{
+          if (!pendingSubmission) return hideSubmitModal();
+          // fechar modal e enviar; após envio redirecionar para lista de provas
+          hideSubmitModal();
+          sendSubmission(pendingSubmission, function(){
+            try{ if (typeof window.carregarConteudo === 'function') { window.carregarConteudo('/conteudo/provas'); return; } }catch(e){}
+            window.location.href = '/provas';
+          });
+        }catch(e){ console.error('confirm submit error', e); hideSubmitModal(); }
+      });
+    }
+    // handler para salvar nota da revisão (apenas admin / revisão) com confirmação
+    try {
+      var saveBtn = document.getElementById('saveScoreBtn');
+      var scoreStatus = document.getElementById('saveScoreStatus');
+      var confirmModal = document.getElementById('confirmScoreModal');
+      var confirmText = document.getElementById('confirmScoreText');
+      var cancelConfirm = document.getElementById('cancelConfirmScoreBtn');
+      var confirmSave = document.getElementById('confirmSaveScoreBtn');
+      var contentIdEl = document.querySelector('input[name="content_id"]');
+      var accId = {{ item.review_submission.account_id if item.get('review_submission') else 'null' }};
+
+      function computeTotalFromInputs(){
+        var blocks = document.querySelectorAll('.question-block');
+        var total = 0;
+        for (var i=0;i<blocks.length;i++){
+          try {
+            var b = blocks[i];
+            var qtype = (b.dataset.qtype || '').toString();
+            var points = parseFloat(b.dataset.points || 0) || 0;
+            if (qtype === 'assinalar'){
+              // procurar radio checado dentro deste bloco
+              var checked = b.querySelector('input[type=radio]:checked');
+              if (checked) {
+                var val = checked.value;
+                var correct = (b.dataset.correct !== undefined && b.dataset.correct !== null) ? b.dataset.correct.toString() : '';
+                if (correct !== '' && val.toString() === correct.toString()) {
+                  total += points;
+                }
+              }
+            } else {
+              // questão por extenso: respeitar input do professor, se houver
+              var inp = b.querySelector('.openPointsInput');
+              if (inp && inp.value !== '' && inp.value !== null && inp.value !== undefined){
+                var f = parseFloat(inp.value);
+                if (!isNaN(f)) total += f;
+              }
+            }
+          } catch(e) { console.error('computeTotalFromInputs block error', e); }
+        }
+        return total;
+      }
+
+      function showConfirm(total){
+        try {
+          confirmText.textContent = 'A nota final calculada é ' + (isNaN(total) ? '0' : total) + '. Deseja salvar esta nota para o aluno?';
+          confirmModal.style.display = 'block';
+        } catch(e) { console.error(e); }
+      }
+      function hideConfirm(){ try{ confirmModal.style.display='none'; }catch(e){} }
+
+      if (saveBtn) {
+        saveBtn.addEventListener('click', function(){
+          try {
+            var contentId = contentIdEl ? contentIdEl.value : null;
+            if (!contentId || !accId) { scoreStatus.textContent = 'Dados de submissão faltando.'; return; }
+            // calcular nota automaticamente (assinalar + pontos por extenso)
+            var total = computeTotalFromInputs();
+            showConfirm(total);
+          } catch(e){ console.error(e); }
+        });
+      }
+
+      if (cancelConfirm) cancelConfirm.addEventListener('click', function(){ hideConfirm(); });
+      if (confirmSave) confirmSave.addEventListener('click', function(){
+        try {
+          confirmSave.disabled = true; scoreStatus.textContent = 'Salvando...';
+          var contentId = contentIdEl ? contentIdEl.value : null;
+          var total = computeTotalFromInputs();
+          // coletar pontos por questão informados pelo professor
+          var perQuestionPoints = {};
+          try {
+            var inputs = document.querySelectorAll('.openPointsInput');
+            Array.prototype.forEach.call(inputs, function(inp){
+              try{
+                var qi = inp.getAttribute('data-qindex');
+                var v = inp.value;
+                if (v !== '' && v !== null && v !== undefined){
+                  var f = parseFloat(v);
+                  if (!isNaN(f)){
+                    perQuestionPoints['q_' + qi] = f;
+                    perQuestionPoints[qi] = f;
+                  }
+                }
+              }catch(e){}
+            });
+          }catch(e){ }
+
+          fetch('/api/corrigir/prova', {
+            method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            body: JSON.stringify({ content_id: parseInt(contentId), account_id: parseInt(accId), score: total, per_question_points: perQuestionPoints })
+          }).then(function(resp){
+            if (!resp.ok) {
+              // tentar ler JSON de erro do servidor e repassar para o catch
+              return resp.json().then(function(js){ throw js; }).catch(function(){ throw resp; });
+            }
+            return resp.json();
+          })
+          .then(function(js){ if (js && js.ok) { scoreStatus.textContent = 'Nota salva.'; } else { scoreStatus.textContent = (js && js.error) ? js.error : 'Erro ao salvar'; } })
+          .catch(function(err){
+            try {
+              if (err && err.error) { scoreStatus.textContent = err.error; }
+              else if (err && err.message) { scoreStatus.textContent = err.message; }
+              else { scoreStatus.textContent = 'Erro ao salvar nota'; }
+            } catch(e){ scoreStatus.textContent = 'Erro ao salvar nota'; }
+            console.error('save score error', err);
+          })
+          .finally(function(){ confirmSave.disabled = false; hideConfirm(); setTimeout(function(){ scoreStatus.textContent=''; },3000); });
+        } catch(e){ console.error(e); confirmSave.disabled = false; }
+      });
+    } catch(e) { console.error('score handler init error', e); }
+  }catch(e){ console.error('takeProva error', e); }
+})();
+</script>

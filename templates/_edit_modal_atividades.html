@@ -1,0 +1,123 @@
+<div style="position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:12000;"></div>
+<div class="modal" id="editContentModal" style="position:fixed;left:50%;top:10%;transform:translateX(-50%);width:760px;max-width:95%;background:#fff;padding:18px;border-radius:8px;box-shadow:0 8px 30px rgba(2,6,23,0.2);z-index:12001;">
+  <h3 style="margin-top:0;">Editar conteúdo - Atividades</h3>
+  <form id="editContentForm" method="POST" action="/api/editar/atividades">
+    <input type="hidden" name="content_id" value="{{ content['id'] }}">
+    
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+      <label style="flex:1 1 200px;">Sala<br>
+        <input type="text" value="{{ content['sala'] }}" readonly style="width:100%;padding:8px;" />
+      </label>
+      <label style="flex:1 1 200px;">Tipo<br>
+        <input type="text" value="Atividades" readonly style="width:100%;padding:8px;" />
+      </label>
+      <div style="flex:1 1 200px;"></div>
+    </div>
+    
+    <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;align-items:flex-start;">
+      <label style="flex:0 0 220px">Autor<br>
+        <input type="text" name="author" value="{{ content['author']|default('') }}" style="width:100%;padding:8px;" />
+      </label>
+      <label style="flex:0 0 200px">Matéria<br>
+        <input type="text" name="materia" value="{{ content['materia']|default('') }}" style="width:100%;padding:8px;" />
+      </label>
+      <label style="flex:1;min-width:200px;">Título<br>
+        <input type="text" name="title" value="{{ content['title']|default('') }}" required style="width:100%;padding:8px;" />
+      </label>
+      <label style="flex:0 0 180px">Início<br>
+        <input type="date" name="start_date" value="{{ content['start_date']|default('') }}" style="width:100%;padding:8px;" />
+      </label>
+      <label style="flex:0 0 180px">Entrega<br>
+        <input type="date" name="due_date" value="{{ content['due_date']|default('') }}" style="width:100%;padding:8px;" />
+      </label>
+    </div>
+    
+    <div style="margin-bottom:12px;">
+      <label>Descrição / Instruções<br>
+        <textarea name="body" rows="6" style="width:100%;padding:8px;">{{ content['body']|default('') }}</textarea>
+      </label>
+    </div>
+    
+    <div style="text-align:right;display:flex;gap:8px;justify-content:flex-end;">
+      <button type="button" class="btn" onclick="try{document.querySelector('[style*=\'z-index:12001\']').remove();document.querySelector('[style*=\'z-index:12000\']').remove();}catch(e){}">Cancelar</button>
+      <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(function(){
+  try {
+    var form = document.getElementById('editContentForm');
+    var submitBtn = form.querySelector('[type="submit"]');
+    var backdrop = document.querySelector('[style*="rgba(0,0,0,0.4)"]');
+    var modal = document.getElementById('editContentModal');
+
+    if (form) {
+      form.addEventListener('submit', function(ev){
+        ev.preventDefault();
+        
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.dataset._orig = submitBtn.innerHTML;
+          submitBtn.innerHTML = 'Salvando...';
+        }
+
+        var fd = new FormData(form);
+        var action = form.getAttribute('action');
+
+        fetch(action, {
+          method: 'POST',
+          body: fd,
+          credentials: 'same-origin',
+          headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(function(resp){ return resp.json(); })
+        .then(function(data){
+          if (data.ok) {
+            // Remover modal
+            try { backdrop.remove(); } catch(e) {}
+            try { modal.remove(); } catch(e) {}
+            // Recarregar página de atividades
+            setTimeout(function(){
+              window.carregarConteudo('/conteudo/atividades');
+            }, 500);
+          } else {
+            alert('Erro ao salvar: ' + (data.error || 'Erro desconhecido'));
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.innerHTML = submitBtn.dataset._orig || 'Salvar Alterações';
+            }
+          }
+        })
+        .catch(function(err){
+          console.error('Erro na requisição:', err);
+          alert('Erro ao salvar conteúdo: ' + err.message);
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = submitBtn.dataset._orig || 'Salvar Alterações';
+          }
+        });
+      });
+    }
+    
+    // Fechar ao clicar no backdrop
+    if (backdrop) {
+      backdrop.addEventListener('click', function(){
+        try { backdrop.remove(); } catch(e) {}
+        try { modal.remove(); } catch(e) {}
+      });
+    }
+    
+    // Fechar com ESC
+    window.addEventListener('keydown', function(e){
+      if (e.key === 'Escape') {
+        try { backdrop.remove(); } catch(e2) {}
+        try { modal.remove(); } catch(e2) {}
+      }
+    });
+  } catch(e) {
+    console.error('Erro ao inicializar modal de edição:', e);
+  }
+})();
+</script>

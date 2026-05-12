@@ -1,0 +1,829 @@
+{# Modal separado para adicionar Provas #}
+<div id="addProvaModal" class="modal" role="dialog" aria-hidden="true" style="display:none;">
+  <div class="modal-backdrop" id="modalBackdropProva" style="position:fixed;inset:0;background:rgba(0,0,0,0.4);"></div>
+  <div class="modal-panel" role="document" style="position:fixed;left:50%;top:10%;transform:translateX(-50%);width:760px;max-width:95%;background:#fff;padding:18px;border-radius:8px;box-shadow:0 8px 30px rgba(2,6,23,0.2);z-index:9999;max-height:80vh;overflow:auto;">
+    <h3 style="margin-top:0;">Adicionar Prova</h3>
+    <form id="addProvaForm" method="POST" action="/api/adicionar/provas">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <label style="flex:1 1 200px;">Sala<br>
+          <select name="sala" required style="width:100%;padding:8px;">
+            {% for s in allowed_salas|default([]) %}
+              <option value="{{ s }}">{{ s }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label style="flex:0 0 220px">Autor<br>
+          <input type="text" name="author" placeholder="Nome do responsável" style="width:100%;padding:8px;" />
+        </label>
+        <label style="flex:1 1 200px;">Matéria<br>
+          <input type="text" name="materia" placeholder="Ex: Matemática" style="width:100%;padding:8px;" />
+        </label>
+        <label style="flex:1 1 200px;">Título<br>
+          <input type="text" name="title" required style="width:100%;padding:8px;" />
+        </label>
+        <label style="flex:0 0 180px">Data<br>
+          <input type="date" name="start_date" style="width:100%;padding:8px;" />
+        </label>
+      </div>
+      
+      <div id="questionsContainer" style="margin-bottom:12px;">
+        <label style="display:block;font-weight:600;margin-bottom:6px;">Questões</label>
+        <div id="questionsList" style="margin-bottom:8px;color:#64748b;">Nenhuma questão adicionada.</div>
+        <button type="button" id="openAddQuestionBtn" class="btn">Adicionar questão</button>
+        <input type="hidden" name="questions" id="questionsField" value="[]" />
+      </div>
+      <input type="hidden" name="kind" value="provas" />
+      <div style="text-align:right;display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" id="closeAddProvaBtn" class="btn">Cancelar</button>
+        <button type="submit" id="submitAddProvaBtn" class="btn btn-primary">Lançar prova</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  (function(){
+    // Evitar inicializar o mesmo modal mais de uma vez (suporta recarregamento dinâmico)
+    try {
+      var __provas_modal_check = document.getElementById('addProvaModal');
+      if (__provas_modal_check && __provas_modal_check.dataset && __provas_modal_check.dataset.provasInit === '1') { console.log('[provas] modal already initialized, skipping'); return; }
+      // prevent concurrent double-initialization when the fragment loader injects the same script twice quickly
+      if (window.__provasInitInProgress) { console.log('[provas] init already in progress, skipping concurrent run'); return; }
+      try { window.__provasInitInProgress = true; } catch(e) {}
+    } catch(e) {}
+    try {
+      var openProva = document.getElementById('openAddProvaBtn');
+      var modalProva = document.getElementById('addProvaModal');
+      var closeProva = document.getElementById('closeAddProvaBtn');
+      var backdropProva = document.getElementById('modalBackdropProva');
+      function showProva(){ modalProva.style.display='block'; modalProva.setAttribute('aria-hidden','false'); }
+      // reset questions when opening a fresh Prova modal to avoid carrying state between creations
+      function resetProvaState(){
+        try {
+          questions = [];
+          syncQuestionsField();
+          renderQuestionsPreview();
+          // clear any lingering attachment inputs/previews in addQuestionModal
+          try { var ap = addQuestionModal && addQuestionModal.querySelector && addQuestionModal.querySelector('#attachPreviewDynamic'); if (ap) ap.innerHTML = ''; } catch(e){}
+          try { var ai = addQuestionModal && addQuestionModal.querySelector && addQuestionModal.querySelector('#attachInputDynamic'); if (ai) { try{ ai.value = ''; } catch(e){ try{ ai.removeAttribute('value'); }catch(_){} } } } catch(e){}
+        } catch(e) { console.error('resetProvaState', e); }
+      }
+      function hideProva(){
+        try { resetProvaState(); } catch(e){}
+        try { modalProva.style.display='none'; modalProva.setAttribute('aria-hidden','true'); } catch(e){}
+      }
+      if (openProva) openProva.addEventListener('click', function(e){ e.preventDefault(); resetProvaState(); showProva(); try{ modalProva.setAttribute('data-origin', 'provas'); }catch(e){} });
+      if (closeProva) closeProva.addEventListener('click', function(e){ e.preventDefault(); hideProva(); });
+      if (backdropProva) backdropProva.addEventListener('click', function(){ hideProva(); });
+      window.addEventListener('keydown', function(e){ if (e.key === 'Escape') hideProva(); });
+
+      // Elements for question UI
+      var questions = [];
+      var questionsField = document.getElementById('questionsField');
+      var questionsList = document.getElementById('questionsList');
+      var openAddQuestionBtn = document.getElementById('openAddQuestionBtn');
+
+      // Create small add-question modal dynamically (keeps template smaller)
+      // ensure there is at most one addQuestionModal instance to avoid stale handlers/elements
+      try {
+        var _existing = document.querySelectorAll && document.querySelectorAll('#addQuestionModalDynamic');
+        if (_existing && _existing.length > 0) {
+          for (var _i=0; _i<_existing.length; _i++){
+            try{ _existing[_i].parentNode && _existing[_i].parentNode.removeChild(_existing[_i]); }catch(e){}
+          }
+        }
+      } catch(e) {}
+      var addQuestionModal = null;
+      var alreadyExisted = false;
+      if (!addQuestionModal) {
+        addQuestionModal = document.createElement('div');
+        addQuestionModal.style.display = 'none';
+        addQuestionModal.style.position = 'fixed';
+        addQuestionModal.style.left = '50%';
+        addQuestionModal.style.top = '20%';
+        addQuestionModal.style.transform = 'translateX(-50%)';
+        addQuestionModal.style.width = '560px';
+        addQuestionModal.style.maxWidth = '94%';
+        addQuestionModal.style.background = '#fff';
+        addQuestionModal.style.padding = '14px';
+        addQuestionModal.style.borderRadius = '8px';
+        addQuestionModal.style.boxShadow = '0 10px 30px rgba(2,6,23,0.2)';
+        addQuestionModal.style.zIndex = '13002';
+        addQuestionModal.style.maxHeight = '70vh';
+        addQuestionModal.style.overflowY = 'auto';
+        addQuestionModal.id = 'addQuestionModalDynamic';
+
+        addQuestionModal.innerHTML = '\n        <h4 style="margin:0 0 8px 0;">Adicionar questão</h4>\n        <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;">\n          <label style="flex:0 0 180px;">Tipo<br>\n            <select id="questionTypeSelectDynamic" style="width:100%;padding:8px;">\n              <option value="assinalar">Assinalar</option>\n              <option value="por_extenso">Por extenso</option>\n            </select>\n          </label>\n          <div style="flex:0 0 140px;display:flex;align-items:center;">\n            <button type="button" id="addAttachmentBtnDynamic" class="btn" style="margin-top:6px;">Adicionar anexo</button>\n            <input type="file" id="attachInputDynamic" accept=".png,.jpg,.jpeg,.gif,.svg,.pdf" style="display:none;" multiple />\n          </div>\n          <label style="flex:1 1 300px;">Enunciado<br>\n            <textarea id="questionTextDynamic" rows="3" style="width:100%;padding:8px;"></textarea>\n          </label>\n        </div>\n        <div id="expectedAnswerContainerDynamic" style="margin-top:8px;display:none;">\n          <label style=\"display:block;font-weight:600;margin-bottom:6px;\">Resposta esperada</label>\n          <textarea id=\"expectedAnswerDynamic\" rows=\"4\" style=\"width:100%;padding:8px;\" placeholder=\"Resposta esperada (para correção manual/exemplo)\"></textarea>\n        </div>\n        <div id="choicesContainerDynamic" style="margin-top:8px;">\n          <div id="choicesListDynamic" style="margin-bottom:8px;"></div>\n          <div style=\"display:flex;gap:8px;align-items:center;\">\n            <button type=\"button\" id=\"addChoiceBtnDynamic\" class=\"btn\">Adicionar opção</button>\n            <button type=\"button\" id=\"setPointsBtnDynamic\" class=\"btn\">Pontos: 1</button>\n          </div>\n        </div>\n        <div id="attachPreviewWrapperDynamic" style="margin-top:8px;">\n          <div id="attachPreviewDynamic" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;"></div>\n        </div>\n        <div style="text-align:right;margin-top:10px;display:flex;gap:8px;justify-content:flex-end;">\n          <button type="button" id="cancelAddQuestionBtnDynamic" class="btn">Cancelar</button>\n          <button type="button" id="confirmAddQuestionBtnDynamic" class="btn btn-primary">Confirmar</button>\n        </div>\n      ';
+
+        document.body.appendChild(addQuestionModal);
+        // inject inline points input next to the points button (avoid rewriting the innerHTML string)
+        try {
+          var _choicesWrap = addQuestionModal.querySelector && addQuestionModal.querySelector('#choicesContainerDynamic');
+          var _pointsBtn = addQuestionModal.querySelector && addQuestionModal.querySelector('#setPointsBtnDynamic');
+          if (_choicesWrap && _pointsBtn) {
+            // if input not already present, create it
+            if (!addQuestionModal.querySelector('#setPointsInputDynamic')) {
+              var _inp = document.createElement('input'); _inp.type = 'number'; _inp.id = 'setPointsInputDynamic'; _inp.value = '1'; _inp.step = '0.5'; _inp.min = '0'; _inp.style.width='88px'; _inp.style.padding='6px'; _inp.style.borderRadius='6px'; _inp.style.border='1px solid #e6e9ef'; _inp.style.display = 'none';
+              // insert after the points button
+              try { _pointsBtn.parentNode.insertBefore(_inp, _pointsBtn.nextSibling); } catch(e) { _choicesWrap.appendChild(_inp); }
+            }
+            // ensure the points button always has a click handler (robust to DOM moves)
+            try {
+              _pointsBtn.addEventListener('click', function(e){
+                try {
+                  var ip = this.nextElementSibling;
+                  if (!ip || !(ip.tagName && ip.tagName.toLowerCase() === 'input')) {
+                    ip = addQuestionModal.querySelector && addQuestionModal.querySelector('#setPointsInputDynamic');
+                    if (!ip) ip = document.getElementById('setPointsInputDynamic');
+                  }
+                  if (!ip) return;
+                  if (!ip.style || ip.style.display === 'none' || ip.style.display === '') {
+                    ip.style.display = 'inline-block'; ip.focus && ip.focus(); ip.select && ip.select();
+                  } else { ip.style.display = 'none'; }
+                } catch(err) { console.error('points button direct handler', err); }
+              });
+            } catch(e) {}
+          }
+        } catch(e) { console.error('inject points input', e); }
+        // Ensure the attach preview appears above the enunciado textarea
+        try {
+          var _previewWrap = addQuestionModal.querySelector && addQuestionModal.querySelector('#attachPreviewWrapperDynamic');
+          var _qTextEl = addQuestionModal.querySelector && addQuestionModal.querySelector('#questionTextDynamic');
+          var _qTextLabel = _qTextEl && _qTextEl.closest && _qTextEl.closest('label');
+          if (_previewWrap && _qTextLabel && _qTextLabel.parentNode) {
+            _qTextLabel.parentNode.insertBefore(_previewWrap, _qTextLabel);
+          }
+        } catch(e) { console.error('reposition attach preview', e); }
+      } else {
+        console.log('[provas] addQuestionModal already present, reusing');
+      }
+ 
+      // marcador visual temporário para confirmar que o script foi executado (apenas uma vez)
+      if (!document.getElementById('provasDebugMarker')) {
+        try {
+          var dbgMarker = document.createElement('div');
+          dbgMarker.textContent = 'DEBUG: provas init';
+          dbgMarker.style.fontSize = '11px';
+          dbgMarker.style.color = '#9ca3af';
+          dbgMarker.style.marginTop = '6px';
+          dbgMarker.id = 'provasDebugMarker';
+          try { modalProva && modalProva.querySelector && modalProva.querySelector('.modal-panel') && modalProva.querySelector('.modal-panel').insertBefore(dbgMarker, modalProva.querySelector('.modal-panel').firstChild); } catch(e) { try { document.body.appendChild(dbgMarker); } catch(e){} }
+        } catch(e) {}
+      }
+        
+
+      console.log('[provas] addQuestionModal appended');
+
+      // scope query to the modal element to avoid mixing duplicated elements
+      var questionTypeSelect = addQuestionModal.querySelector('#questionTypeSelectDynamic');
+      var questionText = addQuestionModal.querySelector('#questionTextDynamic');
+      var choicesContainer = addQuestionModal.querySelector('#choicesContainerDynamic');
+      var choicesList = addQuestionModal.querySelector('#choicesListDynamic');
+      var expectedAnswerContainer = addQuestionModal.querySelector('#expectedAnswerContainerDynamic');
+      var expectedAnswerField = addQuestionModal.querySelector('#expectedAnswerDynamic');
+      var addChoiceBtn = addQuestionModal.querySelector('#addChoiceBtnDynamic');
+      var cancelAddQuestionBtn = addQuestionModal.querySelector('#cancelAddQuestionBtnDynamic');
+      var confirmAddQuestionBtn = addQuestionModal.querySelector('#confirmAddQuestionBtnDynamic');
+      var setPointsBtn = addQuestionModal.querySelector('#setPointsBtnDynamic');
+      var pointsValue = 1;
+      console.log('[provas] dynamic elems', {questionTypeSelect: !!questionTypeSelect, questionText: !!questionText, choicesContainer: !!choicesContainer, addChoiceBtn: !!addChoiceBtn, confirmAddQuestionBtn: !!confirmAddQuestionBtn});
+
+      // points input handler: use inline numeric input instead of prompt
+      var __handlersAlready = addQuestionModal && addQuestionModal.dataset && addQuestionModal.dataset.provasHandlersBound === '1';
+      if (!__handlersAlready) {
+        try {
+          var setPointsInput = addQuestionModal.querySelector && addQuestionModal.querySelector('#setPointsInputDynamic');
+          try { pointsValue = setPointsInput ? (parseFloat(setPointsInput.value) || 1) : 1; } catch(e){ pointsValue = 1; }
+          if (setPointsInput) {
+            // ensure hidden by default
+            try { setPointsInput.style.display = (setPointsInput.style.display || 'none'); } catch(e) {}
+            setPointsInput.addEventListener('input', function(){
+              try {
+                var v = setPointsInput.value || '1'; v = v.toString().replace(',', '.'); var n = parseFloat(v);
+                if (isNaN(n) || n < 0) return; pointsValue = Math.round(n*100)/100;
+              } catch(e) { console.error('points input', e); }
+            });
+          }
+          if (setPointsBtn) {
+            setPointsBtn.addEventListener('click', function(){
+              try {
+                var ip = addQuestionModal.querySelector('#setPointsInputDynamic');
+                if (!ip) return;
+                if (!ip.style || ip.style.display === 'none' || ip.style.display === '') {
+                  ip.style.display = 'inline-block';
+                  try { ip.focus(); ip.select && ip.select(); } catch(e){}
+                } else {
+                  ip.style.display = 'none';
+                }
+              } catch(err) { console.error('toggle points input', err); }
+            });
+          }
+        } catch(e){ console.error('points init error', e); }
+      }
+
+      // --- Attachment helpers for dynamic add-question modal ---
+      function showSourceModalForFile(file, cb){
+        try {
+          // remove any leftover elements from previous invocations
+          try { var exOv = document.getElementById('attachSourceOverlayDynamic'); if (exOv) exOv.remove(); } catch(e){}
+          try { var exMd = document.getElementById('attachSourceModalDynamic'); if (exMd) exMd.remove(); } catch(e){}
+
+          var ov = document.createElement('div'); ov.id = 'attachSourceOverlayDynamic'; ov.style.position='fixed'; ov.style.inset='0'; ov.style.background='rgba(0,0,0,0.4)'; ov.style.zIndex='14000';
+          var md = document.createElement('div'); md.id='attachSourceModalDynamic'; md.style.position='fixed'; md.style.left='50%'; md.style.top='50%'; md.style.transform='translate(-50%,-50%)'; md.style.background='#fff'; md.style.padding='12px'; md.style.borderRadius='8px'; md.style.boxShadow='0 8px 30px rgba(2,6,23,0.2)'; md.style.zIndex='14001'; md.style.maxWidth='90%'; md.style.boxSizing='border-box';
+          var title = document.createElement('div'); title.textContent='Fonte do anexo'; title.style.fontWeight='700'; title.style.marginBottom='8px';
+          var imgWrap = document.createElement('div'); imgWrap.style.marginBottom='8px'; imgWrap.style.textAlign='center';
+          var pv = null;
+          if (file && file.type && file.type.indexOf('image/')===0) {
+            pv = document.createElement('img'); pv.src = URL.createObjectURL(file); pv.style.maxWidth='320px'; pv.style.maxHeight='160px'; pv.style.display='block'; pv.style.margin='0 auto 8px auto'; imgWrap.appendChild(pv);
+          }
+          var inp = document.createElement('input'); inp.type='text'; inp.placeholder='Digite a fonte (ex: Livro, Site, Autor)'; inp.style.width='100%'; inp.style.padding='8px'; inp.style.boxSizing='border-box';
+          var btns = document.createElement('div'); btns.style.marginTop='10px'; btns.style.display='flex'; btns.style.justifyContent='flex-end'; btns.style.gap='8px';
+          var cancelBtn = document.createElement('button'); cancelBtn.type='button'; cancelBtn.className='btn'; cancelBtn.textContent='Cancelar';
+          var okBtn = document.createElement('button'); okBtn.type='button'; okBtn.className='btn btn-primary'; okBtn.textContent='Confirmar';
+          btns.appendChild(cancelBtn); btns.appendChild(okBtn);
+          md.appendChild(title); md.appendChild(imgWrap); md.appendChild(inp); md.appendChild(btns);
+          document.body.appendChild(ov); document.body.appendChild(md);
+
+          var onEsc = function(e){ if (e && e.key === 'Escape') { try{ clean(); }catch(e){} if (typeof cb === 'function') cb(null); } };
+
+          function clean(){
+            try{ window.removeEventListener('keydown', onEsc); } catch(e){}
+            try{ if (ov && ov.parentNode) ov.parentNode.removeChild(ov); } catch(e){}
+            try{ if (md && md.parentNode) md.parentNode.removeChild(md); } catch(e){}
+            try{ if (pv && pv.src && pv.src.indexOf('blob:')===0) { URL.revokeObjectURL(pv.src); } } catch(e){}
+            try{ cancelBtn.removeEventListener('click', cancelHandler); } catch(e){}
+            try{ okBtn.removeEventListener('click', okHandler); } catch(e){}
+          }
+
+          var cancelHandler = function(){ try{ clean(); }catch(e){} if (typeof cb === 'function') cb(null); };
+          var okHandler = function(){ var v = inp.value && inp.value.trim(); try{ clean(); }catch(e){} if (typeof cb === 'function') cb(v || ''); };
+
+          cancelBtn.addEventListener('click', cancelHandler);
+          okBtn.addEventListener('click', okHandler);
+          window.addEventListener('keydown', onEsc);
+        } catch(e) { console.error('showSourceModalForFile', e); try{ if (typeof cb === 'function') cb(null); }catch(e){} }
+      }
+
+      function uploadAttachment(file, cb){
+        try {
+          var fd = new FormData(); fd.append('file', file);
+          fetch('/api/upload_attachment', {
+            method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }
+          }).then(function(r){
+            return r.text().then(function(text){
+              try {
+                var j = JSON.parse(text);
+                j._status = r.status;
+                console.log('[upload] response json', j);
+                return j;
+              } catch(e) {
+                console.error('[upload] invalid json response', r.status, text);
+                return { ok: false, error: 'Resposta inválida do servidor', status: r.status, text: text };
+              }
+            });
+          })
+          .then(function(j){ if (typeof cb === 'function') cb(j); })
+          .catch(function(err){ console.error('upload error', err); if (typeof cb === 'function') cb({ ok: false, error: err.message || String(err) }); });
+        } catch(e){ console.error('uploadAttachment error', e); if (typeof cb === 'function') cb({ ok: false, error: e.message }); }
+      }
+
+      // bind attachment controls if present (only once)
+      if (!__handlersAlready) {
+        try {
+          var addAttachBtn = addQuestionModal.querySelector('#addAttachmentBtnDynamic');
+          var attachInput = addQuestionModal.querySelector('#attachInputDynamic');
+          var attachPreview = addQuestionModal.querySelector('#attachPreviewDynamic');
+          if (addAttachBtn && attachInput) {
+            addAttachBtn.addEventListener('click', function(){ attachInput.click(); });
+            attachInput.addEventListener('change', function(){
+              var files = Array.prototype.slice.call(attachInput.files || []);
+              console.log('[attach] files selected', files.length, files);
+              if (!files.length) return;
+              // re-query preview element (in case DOM was mutated)
+              try { attachPreview = addQuestionModal.querySelector('#attachPreviewDynamic'); } catch(e) { console.error('requery attachPreview', e); }
+              if (!attachPreview) { console.error('attachPreview element not found'); return; }
+              attachPreview.innerHTML = '';
+              var i = 0;
+              var uploadsPending = 0;
+              function next(){
+                if (i >= files.length) { try { attachInput.value = ''; } catch(e){}; return; }
+                var f = files[i++];
+                showSourceModalForFile(f, function(src){
+                  if (src === null) { next(); return; }
+                  uploadsPending += 1;
+                  if (confirmAddQuestionBtn) try { confirmAddQuestionBtn.disabled = true; } catch(e){}
+                  console.log('[attach] uploading', f.name, 'source:', src);
+                  uploadAttachment(f, function(res){
+                    try {
+                      console.log('[attach] upload result', res);
+                      if (res && res.ok && res.url) {
+                        var url = res.url;
+                        var fig = document.createElement('figure'); fig.className='inline-attachment'; fig.style.display='inline-block'; fig.style.margin='6px';
+                        var img = document.createElement('img'); img.src = url; img.style.maxWidth='320px'; img.style.maxHeight='160px'; img.style.display='block';
+                        var cap = document.createElement('figcaption'); cap.style.fontSize='12px'; cap.style.color='#444'; cap.style.paddingTop='4px'; cap.textContent = 'Fonte: ' + (src || '');
+                        fig.appendChild(img); fig.appendChild(cap);
+                        try { attachPreview.appendChild(fig); } catch(e) { console.error('append attach preview', e); }
+                      } else {
+                        var emsg = (res && res.error) ? res.error : 'Falha ao enviar anexo';
+                        console.error('[attach] upload failed', res);
+                        try { alert('Erro no upload: ' + emsg); } catch(e){}
+                        try { attachInput.value = ''; } catch(e){}
+                        try { if (confirmAddQuestionBtn) confirmAddQuestionBtn.disabled = false; } catch(e){}
+                      }
+                    } catch(e) { console.error('processing upload result', e); }
+
+                    uploadsPending = Math.max(0, uploadsPending - 1);
+                    if (uploadsPending === 0) { try { confirmAddQuestionBtn.disabled = false; } catch(e){} }
+                    next();
+                  });
+                });
+              }
+              next();
+            });
+          }
+        } catch(e) { console.error('attach binding error', e); }
+      }
+
+      function renderQuestionsPreview(){
+        try{
+          questionsList.innerHTML = '';
+          if (!questions || questions.length === 0) {
+            questionsList.innerHTML = '<div style="color:#64748b;">Nenhuma questão adicionada.</div>';
+            return;
+          }
+          questions.forEach(function(q, idx){
+            var d = document.createElement('div'); d.style.padding='8px'; d.style.border='1px solid #e6e9ef'; d.style.borderRadius='6px'; d.style.marginBottom='6px'; d.style.background='#fbfdff';
+            var h = document.createElement('div'); h.style.fontWeight='700';
+            // display enunciado and/or media
+            try {
+              var titleHtml = '';
+              var enun = (q.enunciado || '').trim();
+              var txt = (q.text || '').trim();
+              if (enun) titleHtml = (idx+1) + '. ' + enun;
+              else if (txt) {
+                // if text contains HTML, show it; otherwise plain text
+                if (/<img\b|<figure\b/i.test(txt)) titleHtml = (idx+1) + '. ' + txt; else titleHtml = (idx+1) + '. ' + txt;
+              } else {
+                titleHtml = (idx+1) + '. (sem enunciado)';
+              }
+              h.innerHTML = titleHtml;
+            } catch(e) { h.textContent = (idx+1) + '. ' + (q.text || '(sem enunciado)'); }
+            d.appendChild(h);
+            // show points value if present
+            try {
+              var pts = document.createElement('div'); pts.style.fontSize='12px'; pts.style.color='#6b7280'; pts.style.marginTop='4px'; pts.textContent = 'Pontos: ' + (typeof q.points !== 'undefined' ? q.points : 1);
+              d.appendChild(pts);
+            } catch(e) {}
+            var t = document.createElement('div'); t.style.fontSize='13px'; t.style.color='#334155'; t.textContent = q.type === 'assinalar' ? 'Assinalar' : 'Por extenso'; d.appendChild(t);
+            // render media preview if available
+            try {
+              var mediaHtml = q.media || '';
+              if (!mediaHtml && q.text && /<figure|<img/i.test(q.text)) mediaHtml = q.text;
+              if (mediaHtml) {
+                var mediaWrap = document.createElement('div'); mediaWrap.style.marginTop = '8px';
+                try { mediaWrap.innerHTML = mediaHtml; } catch(e) { mediaWrap.textContent = mediaHtml; }
+                d.appendChild(mediaWrap);
+              }
+            } catch(e) { console.error('renderQuestionsPreview media error', e); }
+            if (q.type === 'assinalar' && q.choices && q.choices.length){
+              var ul = document.createElement('ul'); ul.style.margin='6px 0 0 18px'; ul.style.padding='0';
+              q.choices.forEach(function(c, ci){ var li = document.createElement('li');
+                if (typeof q.correct !== 'undefined' && q.correct === ci) { li.style.fontWeight='700'; li.textContent = c + ' (correta)'; }
+                else { li.textContent = c; }
+                ul.appendChild(li);
+              });
+              d.appendChild(ul);
+            }
+            if (q.type === 'por_extenso' && q.expected) {
+              var exp = document.createElement('div'); exp.style.marginTop='6px'; exp.style.fontSize='13px'; exp.style.color='#334155'; exp.textContent = 'Resposta esperada: ' + q.expected; d.appendChild(exp);
+            }
+            var rem = document.createElement('button'); rem.type='button'; rem.className='btn'; rem.style.marginTop='6px'; rem.textContent='Remover';
+            rem.addEventListener('click', function(){ questions.splice(idx,1); syncQuestionsField(); renderQuestionsPreview(); });
+            d.appendChild(rem);
+            questionsList.appendChild(d);
+          });
+        }catch(e){ console.error('renderQuestionsPreview',e); }
+      }
+
+      function syncQuestionsField(){
+        try{ questionsField.value = JSON.stringify(questions || []); }catch(e){ questionsField.value = '[]'; }
+      }
+
+      function showAddQuestionModal(){
+        addQuestionModal.style.display='block';
+        questionTypeSelect && (questionTypeSelect.value='assinalar');
+        questionText && (questionText.value='');
+        if (choicesList) choicesList.innerHTML = '';
+        if (choicesContainer) choicesContainer.style.display = 'block';
+        if (expectedAnswerContainer) expectedAnswerContainer.style.display = 'none';
+        if (expectedAnswerField) expectedAnswerField.value = '';
+        // clear any leftover attachment preview or file input from previous usage
+        try {
+          var ap = addQuestionModal.querySelector('#attachPreviewDynamic');
+          var ai = addQuestionModal.querySelector('#attachInputDynamic');
+          if (ap) ap.innerHTML = '';
+          if (ai) {
+            try { ai.value = ''; } catch(e) { try { ai.removeAttribute('value'); } catch(e2) {} }
+          }
+          try {
+            pointsValue = 1;
+            var spi = addQuestionModal.querySelector && addQuestionModal.querySelector('#setPointsInputDynamic');
+            var spb = addQuestionModal.querySelector && addQuestionModal.querySelector('#setPointsBtnDynamic');
+            // reset value and hide
+            if (spi) { spi.value = '1'; spi.style.display = 'none'; }
+            if (spb) spb.textContent = 'Pontos';
+            // ensure the points button/input start inside choices container by default
+            try {
+              var choicesCont = addQuestionModal.querySelector && addQuestionModal.querySelector('#choicesContainerDynamic');
+              if (choicesCont && spb) {
+                // move the button (and input will move with it if it's adjacent)
+                choicesCont.appendChild(spb);
+                if (spi) choicesCont.appendChild(spi);
+              }
+            } catch(e2) { /* ignore move errors */ }
+          } catch(e) {}
+        } catch(e) { console.error('clear attach preview error', e); }
+      }
+      function hideAddQuestionModal(){ addQuestionModal.style.display='none'; }
+
+      if (addChoiceBtn) {
+        if (!__handlersAlready) addChoiceBtn.addEventListener('click', function(ev){
+        try{
+          // Prevent duplicate handlers / delegated clicks
+          if (ev && ev.preventDefault) ev.preventDefault();
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          if (addChoiceBtn.dataset.busy) return;
+          addChoiceBtn.dataset.busy = '1';
+          setTimeout(function(){ delete addChoiceBtn.dataset.busy; }, 120);
+
+          var wrap = document.createElement('div'); wrap.style.display='flex'; wrap.style.alignItems='center'; wrap.style.gap='8px'; wrap.style.marginBottom='6px';
+          var radio = document.createElement('input'); radio.type='radio'; radio.name='choiceCorrectDynamic'; radio.style.flex='0 0 auto';
+          var inp = document.createElement('input'); inp.type='text'; inp.placeholder='Opção'; inp.style.flex='1'; inp.style.padding='6px';
+          var rem = document.createElement('button'); rem.type='button'; rem.className='btn'; rem.textContent='Rem'; rem.addEventListener('click', function(e){ e && e.stopPropagation(); wrap.parentNode && wrap.parentNode.removeChild(wrap); });
+          wrap.appendChild(radio); wrap.appendChild(inp); wrap.appendChild(rem);
+          choicesList.appendChild(wrap);
+        }catch(e){ console.error(e); }
+        });
+      } else { console.warn('[provas] addChoiceBtn not found'); }
+
+      questionTypeSelect && questionTypeSelect.addEventListener('change', function(){
+        try{
+          if (questionTypeSelect.value === 'assinalar') {
+            choicesContainer.style.display = 'block';
+            if (expectedAnswerContainer) expectedAnswerContainer.style.display = 'none';
+          } else {
+            choicesContainer.style.display = 'none';
+            if (expectedAnswerContainer) expectedAnswerContainer.style.display = 'block';
+          }
+          // move points button/input to the visible area so 'Por extenso' also gets the control
+          try {
+            var spBtn = addQuestionModal.querySelector && addQuestionModal.querySelector('#setPointsBtnDynamic');
+            var spInput = addQuestionModal.querySelector && addQuestionModal.querySelector('#setPointsInputDynamic');
+            if (spBtn) {
+              if (questionTypeSelect.value === 'assinalar') {
+                // ensure inside choices container
+                try { choicesContainer && choicesContainer.appendChild(spBtn); } catch(e){}
+                try { if (spInput) choicesContainer && choicesContainer.appendChild(spInput); } catch(e){}
+              } else {
+                // place near expected answer textarea
+                try { expectedAnswerContainer && expectedAnswerContainer.appendChild(spBtn); } catch(e){}
+                try { if (spInput) expectedAnswerContainer && expectedAnswerContainer.appendChild(spInput); } catch(e){}
+              }
+            }
+          } catch(e) { console.error('move points control', e); }
+        }catch(e){}
+      });
+
+      if (openAddQuestionBtn) {
+        if (!__handlersAlready) openAddQuestionBtn.addEventListener('click', function(){ console.log('[provas] openAddQuestion clicked'); showAddQuestionModal(); });
+      } else { console.warn('[provas] openAddQuestionBtn not found'); }
+      if (cancelAddQuestionBtn) {
+        if (!__handlersAlready) cancelAddQuestionBtn.addEventListener('click', function(){ console.log('[provas] cancelAddQuestion clicked'); hideAddQuestionModal(); });
+      } else { console.warn('[provas] cancelAddQuestionBtn not found'); }
+
+      function confirmAddQuestion(){
+        try{
+          try {
+            var last = addQuestionModal && addQuestionModal.dataset && addQuestionModal.dataset.__lastConfirmAt ? parseInt(addQuestionModal.dataset.__lastConfirmAt,10) : 0;
+            var now = Date.now();
+            if (now - last < 600) { console.log('[provas] confirmAddQuestion ignored (debounce)'); return; }
+            if (addQuestionModal && addQuestionModal.dataset) addQuestionModal.dataset.__lastConfirmAt = String(now);
+          } catch(e) {}
+          console.log('[provas] confirmAddQuestion invoked');
+          var type = (addQuestionModal.querySelector('#questionTypeSelectDynamic') && addQuestionModal.querySelector('#questionTypeSelectDynamic').value) || 'assinalar';
+          var text = (addQuestionModal.querySelector('#questionTextDynamic') && addQuestionModal.querySelector('#questionTextDynamic').value || '').trim();
+          var attachHtml = '';
+          try { var ap = addQuestionModal.querySelector('#attachPreviewDynamic') || document.getElementById('attachPreviewDynamic'); if (ap) { attachHtml = ap.innerHTML || ''; console.log('[confirm] attachHtml length', (attachHtml||'').length); } } catch(e){ console.error('confirm attach read error', e);} 
+          var q = { type: type };
+          q.enunciado = text;
+          if (attachHtml) { q.media = attachHtml; q.text = attachHtml + '\n' + text; } else { q.text = text; }
+          try { q.points = (typeof pointsValue !== 'undefined') ? pointsValue : 1; } catch(e) { q.points = 1; }
+          if (type === 'assinalar'){
+            var opts = [];
+            var _choicesList = addQuestionModal.querySelector('#choicesListDynamic');
+            if (_choicesList) Array.prototype.slice.call(_choicesList.querySelectorAll('input[type="text"]')).forEach(function(inp){ var v = (inp.value||'').trim(); if (v) opts.push(v); });
+            var checked = _choicesList ? _choicesList.querySelector('input[type="radio"]:checked') : null;
+            var correctIndex = -1;
+            if (checked && _choicesList) {
+              var wrappers = Array.prototype.slice.call(_choicesList.children || []);
+              for (var i=0;i<wrappers.length;i++){ if (wrappers[i].contains(checked)) { correctIndex = i; break; } }
+            }
+            q.choices = opts; if (correctIndex >= 0) q.correct = correctIndex;
+          } else {
+            var expEl = addQuestionModal.querySelector('#expectedAnswerDynamic'); q.expected = (expEl && expEl.value) ? expEl.value.trim() : '';
+          }
+          questions.push(q);
+          syncQuestionsField(); renderQuestionsPreview();
+          try { document.dispatchEvent(new CustomEvent('provaQuestionAdded', { detail: q })); } catch(e) {}
+          hideAddQuestionModal();
+          try { var ap2 = addQuestionModal.querySelector('#attachPreviewDynamic'); var ai2 = addQuestionModal.querySelector('#attachInputDynamic'); if (ap2) ap2.innerHTML = ''; if (ai2) { try { ai2.value = ''; } catch(e) { try { ai2.removeAttribute('value'); } catch(e2) {} } } } catch(e) { console.error('clear attach after confirm', e); }
+          console.log('[provas] question added', q);
+        }catch(e){ console.error('confirmAddQuestion', e); }
+      }
+
+      if (confirmAddQuestionBtn) {
+        try {
+          if (!__handlersAlready) {
+            confirmAddQuestionBtn.addEventListener('click', confirmAddQuestion);
+            try { if (addQuestionModal && addQuestionModal.dataset) addQuestionModal.dataset.confirmHandlerBound = '1'; } catch(e){}
+          }
+        } catch(e){ console.error('bind confirmAddQuestion direct', e); }
+      } else { console.warn('[provas] confirmAddQuestionBtn not found'); }
+      // delegated fallback: only invoke if direct handler was not bound for some reason
+      try {
+        document.addEventListener('click', function(ev){
+          try{
+            var t = ev.target; if (!t) return; var c = t.closest && t.closest('#confirmAddQuestionBtnDynamic'); if (c) {
+              // if direct handler exists on this modal, skip calling to avoid double-add
+              try { if (addQuestionModal && addQuestionModal.dataset && addQuestionModal.dataset.confirmHandlerBound === '1') { return; } } catch(e){}
+              ev.preventDefault(); try { confirmAddQuestion(); } catch(e) { console.error('delegated confirm error', e); }
+            }
+          }catch(e){ }
+        }, true);
+      } catch(e) {}
+
+      // Listener delegado: adicionar somente uma vez globalmente para evitar duplicações
+      if (!window.__provasDelegatedListenerAdded) {
+        document.addEventListener('click', function(ev){
+          try {
+            var t = ev.target;
+            if (!t) return;
+            var openBtn = t.closest && t.closest('#openAddQuestionBtn');
+            if (openBtn) {
+              console.log('[provas][delegated] openAddQuestion clicked');
+              ev.preventDefault();
+              showAddQuestionModal();
+              return;
+            }
+            var confirmBtn = t.closest && t.closest('#confirmAddQuestionBtnDynamic');
+            if (confirmBtn) {
+              // Se o clique ocorreu diretamente no botão (ou em um filho), não re-disparar o click
+              if (confirmBtn === t || confirmBtn.contains(t)) {
+                // permitir que o handler original seja executado (não reinvocamos)
+                return;
+              }
+              console.log('[provas][delegated] confirmAddQuestion triggered from outside, invoking click');
+              ev.preventDefault();
+              try { confirmBtn.click(); } catch(e) { console.error(e); }
+              return;
+            }
+          } catch(e) { console.error('[provas][delegated] error', e); }
+        }, true);
+        // Delegated handler specifically for the points button to ensure it works after DOM moves
+        document.addEventListener('click', function(ev){
+          try {
+            var t = ev.target;
+            if (!t) return;
+            var btn = t.closest && t.closest('#setPointsBtnDynamic');
+            if (btn) {
+              ev.preventDefault();
+              try {
+                // Prefer the immediate next sibling (we insert the input next to the button)
+                var ip = null;
+                try {
+                  var ns = btn.nextElementSibling;
+                  if (ns && ns.tagName && ns.tagName.toLowerCase() === 'input' && ns.type === 'number') ip = ns;
+                } catch(e){}
+                // Then try to find inside the same modal
+                if (!ip) {
+                  try { var modal = btn.closest && btn.closest('#addQuestionModalDynamic'); if (modal) ip = modal.querySelector && modal.querySelector('#setPointsInputDynamic'); } catch(e){}
+                }
+                // Finally, try to pick any visible input with that id (handles duplicated modals)
+                if (!ip) {
+                  try {
+                    var els = document.querySelectorAll('#setPointsInputDynamic');
+                    for (var xi=0; xi<els.length; xi++){
+                      var cand = els[xi];
+                      if (!cand) continue;
+                      // prefer visible one
+                      if (cand.offsetParent !== null) { ip = cand; break; }
+                      if (!ip) ip = cand; // fallback to any
+                    }
+                  } catch(e){}
+                }
+                if (!ip) { console.log('[provas] points input not found'); return; }
+                // toggle visibility
+                if (!ip.style || ip.style.display === 'none' || ip.style.display === '') {
+                  ip.style.display = 'inline-block';
+                  try { ip.focus(); ip.select && ip.select(); } catch(e){}
+                  console.log('[provas] points input shown');
+                } else {
+                  ip.style.display = 'none';
+                  console.log('[provas] points input hidden');
+                }
+              } catch(e) { console.error('delegated points toggle', e); }
+              return;
+            }
+          } catch(e) { console.error('points delegated error', e); }
+        }, true);
+        window.__provasDelegatedListenerAdded = true;
+      }
+
+      // Initialize preview
+      renderQuestionsPreview(); syncQuestionsField();
+
+      var form = document.getElementById('addProvaForm');
+      var submitBtn = document.getElementById('submitAddProvaBtn');
+      if (form) {
+        form.addEventListener('submit', function(ev){
+          try {
+            ev.preventDefault();
+            try { console.log('[provas submit] questionsField value length', (questionsField && questionsField.value) ? questionsField.value.length : 0); console.log('[provas submit] preview', (questionsField && questionsField.value) ? questionsField.value.substr(0,200) : ''); } catch(e) {}
+            if (submitBtn) { submitBtn.disabled = true; submitBtn.dataset._orig = submitBtn.innerHTML; submitBtn.innerHTML = 'Enviando...'; }
+            syncQuestionsField();
+            var fd = new FormData(form);
+            fetch(form.action || '/api/adicionar/provas', {
+              method: 'POST',
+              body: fd,
+              credentials: 'same-origin',
+              headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            })
+            .then(function(resp){ return resp.json().then(function(j){ if (!resp.ok) throw j; return j; }); })
+            .then(function(json){
+              if (json && json.ok) {
+                try { hideProva(); } catch(e){}
+                try {
+                  try { history.pushState({}, '', '/provas'); } catch(e) {}
+                  try { document.querySelectorAll('.nav-item.active').forEach(function(n){ n.classList.remove('active'); n.setAttribute('aria-pressed','false'); }); } catch(e){}
+                  try { var nav = document.querySelector('.nav-item[href="/provas"]'); if (nav) { nav.classList.add('active'); nav.setAttribute('aria-pressed','true'); } } catch(e){}
+                  window.carregarConteudo('/conteudo/provas');
+                } catch(e) { try { window.location.href = '/provas'; } catch(e2){} }
+              } else {
+                alert((json && json.error) ? json.error : 'Erro ao criar prova');
+              }
+            })
+            .catch(function(err){ try { var msg = (err && err.error) ? err.error : (err && err.message) ? err.message : 'Erro ao enviar requisição'; alert(msg); } catch(e){} })
+            .finally(function(){ if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = submitBtn.dataset._orig || 'Lançar prova'; } });
+          } catch(e) { console.error('submit prova error', e); }
+        });
+      }
+      // mark modal as initialized so future script runs can skip rebinding this same modal element
+      try { var __m = document.getElementById('addProvaModal'); if (__m && __m.dataset) __m.dataset.provasInit = '1'; } catch(e) {}
+      try { if (typeof __handlersAlready === 'undefined' || !__handlersAlready) { try { if (addQuestionModal && addQuestionModal.dataset) addQuestionModal.dataset.provasHandlersBound = '1'; } catch(e) {} } } catch(e) {}
+      try { window.__provasInitInProgress = false; } catch(e) {}
+    } catch(e) { console.error('Modal add prova init error', e); }
+  })();
+</script>
+
+
+<div id="correcaoModal" class="modal" role="dialog" aria-hidden="true" style="display:none;">
+  <div class="modal-backdrop" id="correcaoBackdrop" style="position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:14000;"></div>
+  <div class="modal-panel" role="document" style="position:fixed;left:50%;top:12%;transform:translateX(-50%);width:700px;max-width:95%;background:#fff;padding:18px;border-radius:8px;box-shadow:0 8px 30px rgba(2,6,23,0.2);z-index:14001;max-height:78vh;overflow:auto;">
+    <h3 style="margin-top:0;">Correção das Provas</h3>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;">
+      <label style="flex:1;">Sala<br>
+        <select id="correcaoSalaSelect" style="width:100%;padding:8px;">
+          {% for s in allowed_salas|default([]) %}
+            <option value="{{ s }}">{{ s }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label style="width:180px;">Status<br>
+        <select id="correcaoStatusSelect" style="width:100%;padding:8px;">
+          <option value="pendentes" selected>Pendentes</option>
+          <option value="corrigidas">Corrigidas</option>
+          <option value="todas">Todas</option>
+        </select>
+      </label>
+      <div style="display:flex;gap:8px;">
+        <button type="button" id="fetchCorrecaoBtn" class="btn btn-primary" style="height:40px;margin-top:18px;">Buscar</button>
+        <button type="button" id="closeCorrecaoBtn" class="btn" style="height:40px;margin-top:18px;">Fechar</button>
+      </div>
+    </div>
+    <div id="correcaoStatus" style="color:#6b7280;margin-bottom:8px;">Selecione uma sala e clique em Buscar.</div>
+    <div id="correcaoList" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+</div>
+
+<script>
+  (function(){
+    try {
+      var openBtn = document.getElementById('openCorrecaoBtn');
+      var modal = document.getElementById('correcaoModal');
+      var backdrop = document.getElementById('correcaoBackdrop');
+      var closeBtn = document.getElementById('closeCorrecaoBtn');
+      var fetchBtn = document.getElementById('fetchCorrecaoBtn');
+      var salaSelect = document.getElementById('correcaoSalaSelect');
+      var statusSelect = document.getElementById('correcaoStatusSelect');
+      var status = document.getElementById('correcaoStatus');
+      var list = document.getElementById('correcaoList');
+
+      function showModal(){ if (modal) { modal.style.display='block'; modal.setAttribute('aria-hidden','false'); } }
+      function hideModal(){ if (modal) { modal.style.display='none'; modal.setAttribute('aria-hidden','true'); } }
+
+      if (openBtn) openBtn.addEventListener('click', function(e){ e.preventDefault(); showModal(); });
+      if (closeBtn) closeBtn.addEventListener('click', function(e){ e.preventDefault(); hideModal(); });
+      if (backdrop) backdrop.addEventListener('click', function(){ hideModal(); });
+      window.addEventListener('keydown', function(e){ if (e.key === 'Escape') hideModal(); });
+
+      function renderCorrecao(items){
+        try {
+          list.innerHTML = '';
+          if (!items || items.length === 0) { status.textContent = 'Nenhum registro de entrega encontrado para esta sala.'; return; }
+          status.textContent = '';
+          items.forEach(function(it){
+            var el = document.createElement('div');
+            el.style.padding = '10px'; el.style.border = '1px solid #e6e9ef'; el.style.borderRadius = '8px'; el.style.background = '#fbfdff';
+              // build header: title/meta on left, action on right
+              try {
+                var header = document.createElement('div'); header.style.display = 'flex'; header.style.justifyContent = 'space-between'; header.style.alignItems = 'flex-start';
+                var left = document.createElement('div');
+                var title = document.createElement('div'); title.style.fontWeight='700'; title.style.marginBottom='6px';
+                try {
+                  var link = document.createElement('a');
+                  var cid_val = it.content_id || it.content || '';
+                  var acc_val = it.account_id || it.account || '';
+                  var path = '/conteudo/' + encodeURIComponent(cid_val) + '/detalhes?review_account=' + encodeURIComponent(acc_val);
+                  link.href = path;
+                  link.target = '_self';
+                  link.textContent = (it.account_name || it.name || 'Aluno sem nome');
+                  link.style.color = '#0f172a'; link.style.textDecoration = 'none'; link.style.cursor = 'pointer';
+                  link.onclick = function(e){ try{ console.log('[correcao] abrir revisão:', path, it); }catch(_){}; try{ if (typeof window.carregarConteudo === 'function') { hideModal(); window.carregarConteudo(path); return false; } }catch(err){ console.error('abrir revisão', err); } };
+                  title.appendChild(link);
+                } catch(e){ title.textContent = (it.account_name || it.name || 'Aluno sem nome'); }
+                var meta = document.createElement('div'); meta.style.color='#6b7280'; meta.style.fontSize='13px';
+                var parts = [];
+                if (typeof it.score !== 'undefined') parts.push('Pontuação: ' + it.score);
+                if (it.submitted_at) parts.push('Entregue: ' + it.submitted_at);
+                if (it.account_email) parts.push(it.account_email);
+                meta.textContent = parts.join(' — ');
+                left.appendChild(title); left.appendChild(meta);
+
+                var right = document.createElement('div');
+                var openBtn = document.createElement('button'); openBtn.type = 'button'; openBtn.className = 'btn btn-primary'; openBtn.textContent = 'Abrir';
+                openBtn.style.padding = '6px 10px'; openBtn.style.height = '36px';
+                openBtn.addEventListener('click', function(ev){ try{ ev && ev.preventDefault(); }catch(_){ } try{ console.log('[correcao] abrir via botão:', it); }catch(_){ } try{ hideModal(); }catch(_){ } try{ var cid2 = it.content_id || it.content || ''; var acc2 = it.account_id || it.account || ''; var path2 = '/conteudo/' + encodeURIComponent(cid2) + '/detalhes?review_account=' + encodeURIComponent(acc2); if (typeof window.carregarConteudo === 'function') { window.carregarConteudo(path2); } else { window.location.href = path2; } }catch(err){ console.error('abrir revisão via botão', err); } });
+                right.appendChild(openBtn);
+
+                header.appendChild(left); header.appendChild(right);
+                el.appendChild(header);
+              } catch(err) { console.error('renderCorrecao header error', err); el.appendChild(title); el.appendChild(meta); }
+            list.appendChild(el);
+          });
+        } catch(e) { console.error('renderCorrecao error', e); status.textContent = 'Erro ao renderizar correções.'; }
+      }
+
+      function fetchCorrecaoForSala(sala){
+        try {
+          if (!sala) { status.textContent = 'Escolha uma sala.'; return; }
+          status.textContent = 'Buscando correções...'; list.innerHTML = '';
+          var st = statusSelect && statusSelect.value ? statusSelect.value : '';
+          var url = '/api/correcao/provas?sala=' + encodeURIComponent(sala) + (st ? '&status=' + encodeURIComponent(st) : '');
+          fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function(resp){
+              if (!resp.ok) throw resp;
+              return resp.json();
+            })
+            .then(function(js){
+              // espera um array: [{ account_name, account_email, score, submitted_at, detail }, ...]
+              if (Array.isArray(js)) {
+                renderCorrecao(js);
+              } else if (js && Array.isArray(js.results)) {
+                renderCorrecao(js.results);
+              } else {
+                // resposta inesperada: mostrar conteúdo
+                renderCorrecao([]);
+                status.textContent = 'Resposta inesperada do servidor.';
+                console.log('correcao inesperado', js);
+              }
+            })
+            .catch(function(err){
+              console.warn('fetch correcao failed', err);
+              // fallback: mostrar mensagem útil e exemplo simulado
+              status.textContent = 'Não foi possível obter correções do servidor. Mostrando simulação.';
+              var example = [
+                { account_name: 'Aluno A', account_email: 'alunoa@exemplo.com', score: 8.5, submitted_at: '2026-02-05 20:10' },
+                { account_name: 'Aluno B', account_email: 'alunob@exemplo.com', score: 7.0, submitted_at: '2026-02-05 20:15' }
+              ];
+              renderCorrecao(example);
+            });
+        } catch(e){ console.error('fetchCorrecaoForSala error', e); status.textContent = 'Erro ao buscar correções.'; }
+      }
+
+      if (fetchBtn) fetchBtn.addEventListener('click', function(e){ e.preventDefault(); var s = salaSelect && salaSelect.value; fetchCorrecaoForSala(s); });
+      // também buscar ao trocar de sala
+      if (salaSelect) salaSelect.addEventListener('change', function(){ /* no auto fetch to avoid accidental calls */ });
+
+    } catch(e) { console.error('results modal init error', e); }
+  })();
+</script>

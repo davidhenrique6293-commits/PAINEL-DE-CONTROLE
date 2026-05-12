@@ -1,0 +1,51 @@
+{% from 'content_layout.html' import render_contents %}
+
+<section class="inicio-page">
+    <div class="hero-inner">
+        <h2>Olá, {{ user.name if user and user.name else 'Usuário' }},</h2>
+        <p>Bem-vindo à sua sala virtual. Confira avisos e recursos recentes para a sala <strong>{{ sala if sala else (user.sala if user and user.sala else '') }}</strong>.</p>
+    </div>
+
+    <div class="cards-grid" role="list">
+        <div class="card" role="listitem" data-href="/conteudo/atividades" tabindex="0">
+            <div class="icon">📋</div>
+            <div class="card-body">
+                <h4>Atividades</h4>
+                <p>Veja suas tarefas e prazos de entrega.</p>
+            </div>
+        </div>
+
+        <div class="card" role="listitem" data-href="/conteudo/aula" tabindex="0">
+            <div class="icon">🎓</div>
+            <div class="card-body">
+                <h4>Aula</h4>
+                <p>Conteúdo e materiais da aula.</p>
+            </div>
+        </div>
+
+        <div class="card" role="listitem" data-href="/conteudo/reunioes" tabindex="0">
+            <div class="icon">📅</div>
+            <div class="card-body">
+                <h4>Reuniões</h4>
+                <p>Agenda e chamadas da turma.</p>
+            </div>
+        </div>
+
+        <div class="card" role="listitem" data-href="/conteudo/divulgacao" tabindex="0">
+            <div class="icon">📣</div>
+            <div class="card-body">
+                <h4>Divulgação</h4>
+                <p>Anúncios e material divulgável.</p>
+            </div>
+        </div>
+
+        <div class="card" role="listitem" data-href="/conteudo/eventos" tabindex="0">
+            <div class="icon">🎉</div>
+            <div class="card-body">
+                <h4>Eventos</h4>
+                <p>Calendário e eventos escolares.</p>
+            </div>
+        </div>
+    </div>
+
+</section>

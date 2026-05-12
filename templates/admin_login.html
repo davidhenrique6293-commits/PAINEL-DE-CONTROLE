@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Login ADM - Painel</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <div class="login-container">
+      <h2>Entrar como Administrador</h2>
+      {% if error %}
+        <div class="error">{{ error }}</div>
+      {% endif %}
+      <form method="post" action="{{ url_for('admin_login') }}">
+        <input type="hidden" name="next" value="{{ next or url_for('ADM') }}">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" value="{{ email or '' }}" required>
+
+        <label for="password">Senha</label>
+        <input id="password" name="password" type="password" required>
+
+        <div style="margin-top:10px; display:flex; align-items:center; gap:8px">
+          <button type="submit">Entrar</button>
+          <a style="font-size:0.9rem" href="{{ url_for('admin_signup') }}">Criar conta ADM</a>
+          <a style="font-size:0.9rem; margin-left:8px; color:#444" href="{{ url_for('login') }}">Voltar</a>
+        </div>
+      </form>
+      
+    </div>
+  </body>
+  <style>
+    .login-container { max-width:360px;margin:80px auto;padding:20px;border:1px solid #ddd;border-radius:8px;background:white }
+    .login-container h2{margin-top:0}
+    .login-container label{display:block;margin-top:8px}
+    .login-container input{width:100%;padding:8px;margin-top:4px}
+    .login-container button{margin-top:12px;padding:8px 12px}
+    .error{color:#b00;margin-bottom:8px}
+  </style>
+</html>

@@ -1,0 +1,16 @@
+{% from 'content_layout.html' import render_contents %}
+
+<section class="page-header">
+  <h1>Reuniões — {{ tipo }}</h1>
+  <div class="filters">
+  </div>
+</section>
+
+<section class="trabalhos-container">
+  {% call render_contents(contents, sala, none) %}
+    <div class="no-results" style="padding:18px 0;color:#334155;">
+      <p style="margin:0;font-weight:800;">Nenhuma reunião encontrada</p>
+      <p style="margin:6px 0 0 0;color:#64748b;">Ainda não há reuniões agendadas para este tipo.</p>
+    </div>
+  {% endcall %}
+</section>

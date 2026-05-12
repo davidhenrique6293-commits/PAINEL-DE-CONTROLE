@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Configurações - Painel</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="app-sidebar" id="sidebar">
+        <button class="menu-toggle" id="toggleBtn">☰</button>
+        <div class="brand">
+          <div class="brand-title">PAINEL DE CONTROLE</div>
+        </div>
+        <nav class="nav">
+          <a href="/inicio" class="nav-item">Início</a>
+          <a href="/atividades" class="nav-item">Atividades</a>
+          <a href="/aula" class="nav-item">Aula</a>
+          <a href="/reunioes" class="nav-item">Reuniões</a>
+          <a href="/divulgacao" class="nav-item">Divulgação</a>
+          <a href="/eventos" class="nav-item">Eventos</a>
+        </nav>
+        <div class="sidebar-footer">
+          {% if session.get('is_admin') %}
+            {% if session.get('admin_cargo') and session.get('admin_cargo') == 'moderador' %}
+              <a href="#" class="side-salas" data-target="/admin/salas_ui">Salas</a>
+            {% endif %}
+          {% endif %}
+          <a href="#" data-target="/conteudo/settings" class="side-settings">Configurações</a>
+          <a href="/logout" class="logout-btn">Sair</a>
+        </div>
+      </aside>
+
+      <main class="app-main">
+        <header class="topbar">
+          <div class="topbar-center">Configurações</div>
+          <div class="topbar-right" id="accountToggle" aria-haspopup="true" aria-expanded="false" role="button" tabindex="0">
+            <div class="user-bubble">
+              {% if avatar_url %}
+                <img src="{{ avatar_url }}" alt="avatar" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+              {% else %}
+                {% if user and (user.avatar_filename if user is not none else None) %}
+                  <img src="{{ url_for('static', filename='uploads/avatars/' ~ user.avatar_filename) }}" alt="avatar" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+                {% else %}
+                  {{ user.name[:1] if user and user.name else 'U' }}
+                {% endif %}
+              {% endif %}
+            </div>
+            <div class="user-meta">{{ user.name if user else 'Usuário' }}<br><small>Sala: {{ user.sala if user else '' }}</small></div>
+            <div class="account-menu" id="accountMenu" aria-hidden="true">
+              <div class="account-card">
+                  <div class="account-left">
+                  <div class="account-avatar">
+                    {% if avatar_url %}
+                      <img src="{{ avatar_url }}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+                    {% else %}
+                      {% if user and (user.avatar_filename if user is not none else None) %}
+                        <img src="{{ url_for('static', filename='uploads/avatars/' ~ user.avatar_filename) }}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+                      {% else %}
+                        {{ user.name[:1] if user and user.name else 'U' }}
+                      {% endif %}
+                    {% endif %}
+                  </div>
+                </div>
+                <div class="account-body">
+                  <div class="account-name">{{ user.name if user else 'Usuário' }}</div>
+                  <div class="account-email">{{ user.email if user and user.email else '' }}</div>
+                  <div class="account-sala">Sala: {{ user.sala if user else '' }}</div>
+                </div>
+                <div class="account-actions">
+                  <a href="#" data-target="/conteudo/settings" class="account-settings">Configurações</a>
+                  <a href="/logout" class="account-logout">Sair</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div class="settings-container">
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% set shown_any = false %}
+            {% for cat,msg in messages %}
+              {% if cat != 'admin' or session.get('is_admin') %}
+                <div class="settings-card" style="margin-bottom:12px; font-weight:700;">{{ msg }}</div>
+                {% set shown_any = true %}
+              {% endif %}
+            {% endfor %}
+          {% endwith %}
+
+          <div class="settings-grid">
+            <div class="settings-card settings-avatar">
+              <div class="settings-section">
+                <h3>Foto de perfil</h3>
+                {% if avatar_url %}
+                  <img src="{{ avatar_url }}" alt="avatar" style="width:220px;height:220px;border-radius:12px;object-fit:cover;display:block;">
+                {% else %}
+                  <div class="avatar-box">{{ user.name[:1] if user and user.name else 'U' }}</div>
+                {% endif %}
+              </div>
+              <div class="settings-section file-input">
+                <form action="{{ '/admin/settings/avatar' if session.get('is_admin') else '/settings/avatar' }}" method="post" enctype="multipart/form-data">
+                  <input type="file" name="avatar" accept="image/*">
+                  <div class="form-actions">
+                    <button class="btn primary" type="submit">Enviar nova foto</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <div>
+              <div class="settings-card">
+                <div class="settings-section">
+                  <h3>Informações</h3>
+                  <form action="{{ '/admin/settings/name' if session.get('is_admin') else '/settings/name' }}" method="post">
+                    <div class="form-row">
+                      <label class="form-label">Nome</label>
+                      <input class="form-input" name="name" value="{{ user.name if user else '' }}">
+                    </div>
+                    <div class="form-actions">
+                      <button class="btn primary" type="submit">Salvar nome</button>
+                    </div>
+                  </form>
+                </div>
+
+                <div class="settings-section">
+                  <h3>Senha</h3>
+                  <form action="{{ '/admin/settings/password' if session.get('is_admin') else '/settings/password' }}" method="post">
+                    <div class="form-row">
+                      <label class="form-label">Senha atual</label>
+                      <input class="form-input" name="current_password" type="password">
+                    </div>
+                    <div class="form-row">
+                      <label class="form-label">Nova senha</label>
+                      <input class="form-input" name="new_password" type="password">
+                    </div>
+                    <div class="form-row">
+                      <label class="form-label">Confirmar nova senha</label>
+                      <input class="form-input" name="new_password2" type="password">
+                    </div>
+                    <div class="form-actions">
+                      <button class="btn primary" type="submit">Alterar senha</button>
+                    </div>
+                  </form>
+                </div>
+
+                <div class="settings-section">
+                  <h3>Contato</h3>
+                  <p style="margin:0 0 8px 0;">Aqui você poderá ver o email de contato quando eu (administrador) adicionar. Por enquanto deixe uma mensagem para contato:</p>
+                  <form action="#" method="post">
+                    <div class="form-row">
+                      <textarea name="mensagem_contato"></textarea>
+                    </div>
+                    <div class="form-actions">
+                      <button class="btn ghost" type="submit">Enviar (em breve)</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  <script src="{{ url_for('static', filename='admin_salas.js') }}"></script>
+  </body>
+</html>

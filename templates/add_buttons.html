@@ -1,0 +1,12 @@
+{# Botões compartilhados para adicionar conteúdo e adicionar prova #}
+{# Mostrar botões apenas para professor e moderador nesta página (Atividades) #}
+{% set _cargo = session.get('admin_cargo') %}
+{% if _cargo and (_cargo == 'professor' or _cargo == 'moderador') %}
+  <div style="margin:12px 0;display:flex;gap:8px;align-items:center;">
+    <button type="button" id="openAddContentBtn" class="btn btn-primary">Adicionar conteúdo</button>
+    <button type="button" id="openAddProvaBtn" class="btn btn-secondary" onclick="(function(){try{var m=document.getElementById('addProvaModal'); if(m){ m.style.display='block'; try{ m.setAttribute('aria-hidden','false'); }catch(e){} } else { console.warn('addProvaModal not found'); }}catch(e){console.error(e);}})()">Adicionar prova</button>
+    <button type="button" id="openCorrecaoBtn" class="btn" title="Abrir correção das provas" style="margin-left:auto;display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;border:1px solid #e6e9ef;background:#fff;color:#111;">Correção das Provas</button>
+  </div>
+  {# Incluir o modal e o script do formulário de prova para que o botão funcione onde os botões forem renderizados #}
+  {% include 'add_content_provas.html' %}
+{% endif %}

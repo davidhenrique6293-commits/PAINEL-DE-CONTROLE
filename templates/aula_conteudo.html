@@ -1,0 +1,33 @@
+{% from 'content_layout.html' import render_contents %}
+{% include 'add_content_aula.html' %}
+
+<section class="content-hero">
+    <div class="hero-inner">
+        <h2>Aulas</h2>
+        <p class="hero-sub">Material, links e agendas de aula para a sua sala ({{ sala }}).</p>
+    </div>
+</section>
+
+{# A planilha de horários foi movida para o modal de edição/lançamento (`add_content_aula.html`).
+   Mantemos o modal incluído acima e removemos a renderização da tabela nesta página. #}
+
+<section class="content-cards">
+    <div class="cards-grid" role="list">
+        <a class="card" role="listitem" href="/aula?filter=horario" data-href="/conteudo/aula?filter=horario" data-ajax="1" tabindex="0" aria-label="Horário das aulas - ver tabela">
+            <div class="icon">🕒</div>
+            <div class="card-body">
+                <h4>Horário das aulas</h4>
+                <p>Ver tabela de horários da sua sala.</p>
+            </div>
+        </a>
+
+        <a class="card" role="listitem" href="/aula?filter=observacoes" data-href="/conteudo/aula?filter=observacoes" data-ajax="1" tabindex="0" aria-label="Organização do almoço - notas e avisos">
+            <div class="icon">📝</div>
+            <div class="card-body">
+                <h4>Organização do almoço</h4>
+                <p>Notas e avisos relacionados às aulas.</p>
+            </div>
+        </a>
+    </div>
+</section>
+

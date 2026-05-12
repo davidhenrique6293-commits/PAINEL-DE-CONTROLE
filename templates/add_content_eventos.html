@@ -1,0 +1,164 @@
+{% if session.get('is_admin') %}
+  <div style="margin:12px 0;">
+    {% set _cargo = session.get('admin_cargo') %}
+    {% if _cargo and (_cargo == 'coordenacao' or _cargo == 'moderador') %}
+      <button id="openAddContentBtn" class="btn btn-primary">Adicionar conteúdo</button>
+    {% endif %}
+  </div>
+
+  <div id="addContentModal" class="modal" role="dialog" aria-hidden="true" style="display:none;">
+    <div class="modal-backdrop" id="modalBackdrop" style="position:fixed;inset:0;background:rgba(0,0,0,0.4);"></div>
+    <div class="modal-panel" role="document" style="position:fixed;left:50%;top:10%;transform:translateX(-50%);width:760px;max-width:95%;background:#fff;padding:18px;border-radius:8px;box-shadow:0 8px 30px rgba(2,6,23,0.2);z-index:9999;">
+      <h3 style="margin-top:0;">Adicionar conteúdo - Eventos</h3>
+      <form id="addContentForm" method="POST" action="/api/adicionar/eventos">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <label style="flex:1 1 200px;">Sala<br>
+            <select name="sala" required style="width:100%;padding:8px;">
+              {% for s in allowed_salas %}
+                <option value="{{ s }}">{{ s }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label style="flex:1 1 200px;">Tipo<br>
+            <select id="categorySelect" name="category" required style="width:100%;padding:8px;">
+              <option value="eventos">Eventos</option>
+            </select>
+          </label>
+          <div id="subKindContainer" style="flex:1 1 200px;"></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;align-items:flex-start;">
+          <label style="flex:0 0 220px">Autor<br>
+            <input type="text" name="author" placeholder="Nome do responsável" style="width:100%;padding:8px;" />
+          </label>
+          <label style="flex:1;min-width:200px;">Título<br>
+            <input type="text" name="title" required style="width:100%;padding:8px;" />
+          </label>
+          <label style="flex:0 0 240px">Data do Evento<br>
+            <input type="date" name="start_date" style="width:100%;padding:8px;" />
+          </label>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label>Especificações / Descrição<br>
+            <textarea name="body" rows="6" style="width:100%;padding:8px;"></textarea>
+          </label>
+        </div>
+        <div style="text-align:right;display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" id="closeAddContentBtn" class="btn">Cancelar</button>
+          <button type="submit" id="submitAddContentBtn" class="btn btn-primary">Lançar conteúdo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      try {
+        var open = document.getElementById('openAddContentBtn');
+        var modal = document.getElementById('addContentModal');
+        var close = document.getElementById('closeAddContentBtn');
+        var backdrop = document.getElementById('modalBackdrop');
+        var category = document.getElementById('categorySelect');
+        var subKindContainer = document.getElementById('subKindContainer');
+
+        function show(){ modal.style.display='block'; modal.setAttribute('aria-hidden','false'); }
+        function hide(){ modal.style.display='none'; modal.setAttribute('aria-hidden','true'); }
+        if (open) open.addEventListener('click', function(e){ e.preventDefault(); show(); });
+        if (close) close.addEventListener('click', function(e){ e.preventDefault(); hide(); });
+        if (backdrop) backdrop.addEventListener('click', function(){ hide(); });
+        window.addEventListener('keydown', function(e){ if (e.key === 'Escape') hide(); });
+
+        function clearSubKind(){ subKindContainer.innerHTML = ''; }
+
+        function createSelect(name, optionsMap){ 
+          var lbl = document.createElement('label'); 
+          lbl.innerHTML='Categoria<br>'; 
+          lbl.style.display='block'; 
+          var sel = document.createElement('select'); 
+          sel.name=name; 
+          sel.required=true; 
+          sel.style.padding='8px'; 
+          sel.style.width='100%'; 
+          var first = document.createElement('option'); 
+          first.value=''; 
+          first.textContent='-- selecione --'; 
+          sel.appendChild(first); 
+          for(var k in optionsMap){ 
+            var opt=document.createElement('option'); 
+            opt.value=k; 
+            opt.textContent=optionsMap[k]; 
+            sel.appendChild(opt); 
+          } 
+          lbl.appendChild(sel); 
+          return lbl; 
+        }
+
+        if (category){ 
+          category.addEventListener('change', function(){ 
+            var v=(category.value||'').trim(); 
+            if(!v){ clearSubKind(); return; } 
+            if(v==='eventos'){ 
+              clearSubKind(); 
+              var sel=createSelect('categoria',{'feiras':'Feiras','competicoes':'Competições','outros':'Outros'}); 
+              subKindContainer.appendChild(sel); 
+            } else { 
+              clearSubKind(); 
+            } 
+          }); 
+          // Trigger inicial para mostrar sub-tipo
+          category.dispatchEvent(new Event('change'));
+        }
+
+        // Interceptar submissão do formulário
+        try {
+          var addForm = document.getElementById('addContentForm');
+          var submitBtn = document.getElementById('submitAddContentBtn');
+          if (addForm) {
+            addForm.addEventListener('submit', function(ev){
+              try {
+                ev.preventDefault();
+                if (submitBtn) { submitBtn.disabled = true; submitBtn.dataset._orig = submitBtn.innerHTML; submitBtn.innerHTML = 'Enviando...'; }
+                var fd = new FormData(addForm);
+                
+                fetch('/api/adicionar/eventos', {
+                  method: 'POST',
+                  body: fd,
+                  credentials: 'same-origin',
+                  headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                })
+                .then(function(resp){
+                  return resp.json().then(function(j){ if (!resp.ok) throw j; return j; });
+                })
+                .then(function(json){
+                  if (json && json.ok) {
+                    try { hide(); } catch(e){}
+                    try {
+                      var categoriaVal = json.categoria || fd.get('categoria') || '';
+                      var targetPath = '/conteudo/eventos';
+                      if (categoriaVal) targetPath = '/conteudo/eventos?categoria=' + encodeURIComponent(categoriaVal);
+                      try {
+                        window.carregarConteudo(targetPath);
+                      } catch(e) {
+                        try { window.location.reload(); } catch(e2){}
+                      }
+                    } catch(e) { console.error('Erro ao recarregar fragmento após criação:', e); }
+                  } else {
+                    alert((json && json.error) ? json.error : 'Erro ao criar conteúdo');
+                  }
+                })
+                .catch(function(err){
+                  try {
+                    var msg = (err && err.error) ? err.error : (err && err.message) ? err.message : 'Erro ao enviar requisição';
+                    alert(msg);
+                  } catch(e) { console.error('Erro no catch do submit AJAX', e); }
+                })
+                .finally(function(){ if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = submitBtn.dataset._orig || 'Lançar conteúdo'; } });
+              } catch(e) { console.error('submit handler error', e); }
+            });
+          }
+        } catch(e) { console.error('AJAX submit init error', e); }
+      } catch(e) { console.error('Modal add content init error', e); }
+    })();
+  </script>
+  {% include 'edit_content_modal.html' %}
+  {% include 'delete_content_handler.html' %}
+{% endif %}

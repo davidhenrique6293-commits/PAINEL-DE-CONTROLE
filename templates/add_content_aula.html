@@ -1,0 +1,513 @@
+{% if session.get('is_admin') %}
+  <div style="margin:12px 0;">
+    {% set _cargo = session.get('admin_cargo') %}
+    {% if _cargo and (_cargo == 'coordenacao' or _cargo == 'moderador') %}
+      <button id="openAddContentBtn" class="btn btn-primary">Editar</button>
+    {% endif %}
+  </div>
+
+  <div id="addContentModal" class="modal" role="dialog" aria-hidden="true" style="display:none;">
+    <div class="modal-backdrop" id="modalBackdrop" style="position:fixed;inset:0;background:rgba(0,0,0,0.4);"></div>
+    <div class="modal-panel" role="document" style="position:fixed;left:50%;top:10%;transform:translateX(-50%);width:760px;max-width:95%;background:#fff;padding:18px;border-radius:8px;box-shadow:0 8px 30px rgba(2,6,23,0.2);z-index:9999;">
+      <h3 style="margin-top:0;">Adicionar conteúdo - Aula</h3>
+      <form id="addContentForm" method="POST" action="/api/adicionar/aula">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <label style="flex:1 1 200px;">Sala<br>
+            {% set current_sala = sala or session.get('sala') %}
+            <select name="sala" required style="width:100%;padding:8px;">
+              {% for s in allowed_salas %}
+                <option value="{{ s }}"{% if s == current_sala %} selected{% endif %}>{{ s }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label style="flex:1 1 200px;">Tipo<br>
+            <select id="categorySelect" name="category" required style="width:100%;padding:8px;">
+              <option value="aula">Aula</option>
+            </select>
+          </label>
+          <div id="subKindContainer" style="flex:1 1 200px;"></div>
+        </div>
+        <div style="text-align:right;display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" id="closeAddContentBtn" class="btn">Cancelar</button>
+        </div>
+      </form>
+      <section id="scheduleSection" class="modal-schedule" style="margin-top:12px;margin-bottom:6px;display:none;">
+        <h4>Planilha de horários (Segunda → Sexta)</h4>
+        <form id="scheduleFormModal" onsubmit="return false;">
+          <div style="overflow:auto;max-height:320px;">
+            <table class="schedule-table" style="width:100%;border-collapse:collapse;">
+              <thead>
+                <tr>
+                  <th style="width:8%;text-align:left;padding:6px;">Período</th>
+                  <th style="text-align:left;padding:6px;">Segunda</th>
+                  <th style="text-align:left;padding:6px;">Terça</th>
+                  <th style="text-align:left;padding:6px;">Quarta</th>
+                  <th style="text-align:left;padding:6px;">Quinta</th>
+                  <th style="text-align:left;padding:6px;">Sexta</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for i in range(1,10) %}
+                <tr>
+                  <td style="padding:6px 8px;vertical-align:top;font-weight:600;">{{ i }}</td>
+                  {% for day in ['segunda','terca','quarta','quinta','sexta'] %}
+                  <td style="padding:6px;vertical-align:top;">
+                    <div style="display:flex;gap:6px;flex-direction:column;">
+                      <input type="time" name="slot_{{day}}_{{i}}_time" style="width:100%;padding:6px;" aria-label="Horário {{day}} {{i}}">
+                      <input type="text" name="slot_{{day}}_{{i}}_class" placeholder="Disciplina / Aula" style="width:100%;padding:6px;" aria-label="Disciplina {{day}} {{i}}">
+                    </div>
+                  </td>
+                  {% endfor %}
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div style="margin-top:8px;display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" id="loadScheduleBtn" class="btn">Carregar</button>
+            <button type="button" id="saveScheduleBtn" class="btn btn-primary">Salvar</button>
+          </div>
+        </form>
+      </section>
+      <section id="lunchSection" class="modal-lunch" style="margin-top:12px;margin-bottom:6px;display:none;">
+        <h4>Organização do almoço (definições por dia)</h4>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+          <label style="flex:0 0 200px">Dia da semana<br>
+            <select id="lunchDaySelect" style="width:100%;padding:8px;">
+              <option value="segunda">Segunda</option>
+              <option value="terca">Terça</option>
+              <option value="quarta">Quarta</option>
+              <option value="quinta">Quinta</option>
+              <option value="sexta">Sexta</option>
+            </select>
+          </label>
+          <div style="flex:1">Selecione o dia e defina a ordem em que as salas descem para o almoço.</div>
+        </div>
+
+        <div style="margin-bottom:8px;">
+          <div id="lunchListContainer" style="border:1px solid #eee;padding:8px;border-radius:6px;max-height:260px;overflow:auto;">
+            <ul id="lunchList" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;"></ul>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" id="saveLunchBtn" class="btn btn-primary">Salvar</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      try {
+        var open = document.getElementById('openAddContentBtn');
+        var modal = document.getElementById('addContentModal');
+        var close = document.getElementById('closeAddContentBtn');
+        var backdrop = document.getElementById('modalBackdrop');
+        var category = document.getElementById('categorySelect');
+        var subKindContainer = document.getElementById('subKindContainer');
+
+        function show(){ modal.style.display='block'; modal.setAttribute('aria-hidden','false'); }
+        function hide(){ modal.style.display='none'; modal.setAttribute('aria-hidden','true'); }
+        if (open) open.addEventListener('click', function(e){ e.preventDefault(); show(); });
+        if (close) close.addEventListener('click', function(e){ e.preventDefault(); hide(); });
+        if (backdrop) backdrop.addEventListener('click', function(){ hide(); });
+        window.addEventListener('keydown', function(e){ if (e.key === 'Escape') hide(); });
+
+        function clearSubKind(){ subKindContainer.innerHTML = ''; }
+
+        function createSelect(name, optionsMap){ 
+          var lbl = document.createElement('label'); 
+          lbl.innerHTML='Destino<br>'; 
+          lbl.style.display='block'; 
+          var sel = document.createElement('select'); 
+          sel.name=name; 
+          sel.required=true; 
+          sel.style.padding='8px'; 
+          sel.style.width='100%'; 
+          var first = document.createElement('option'); 
+          first.value=''; 
+          first.textContent='-- selecione --'; 
+          sel.appendChild(first); 
+          for(var k in optionsMap){ 
+            var opt=document.createElement('option'); 
+            opt.value=k; 
+            opt.textContent=optionsMap[k]; 
+            sel.appendChild(opt); 
+          } 
+          lbl.appendChild(sel); 
+          return lbl; 
+        }
+
+        if (category){ 
+          category.addEventListener('change', function(){ 
+            var v=(category.value||'').trim(); 
+            if(!v){ clearSubKind(); return; } 
+            if(v==='aula'){ 
+              clearSubKind(); 
+              var sel=createSelect('destino',{'horario':'Horário das aulas','observacoes':'Organização do almoço'}); 
+              subKindContainer.appendChild(sel); 
+              
+              // Adicionar listener ao select de destino para mostrar/esconder planilha
+              var destinoSel = sel.querySelector('select[name="destino"]');
+              if (destinoSel) {
+                destinoSel.addEventListener('change', function(){
+                  var scheduleSection = document.getElementById('scheduleSection');
+                  var lunchSection = document.getElementById('lunchSection');
+                  var salaSel = document.querySelector('#addContentModal select[name="sala"]');
+                  var salaLabel = salaSel ? salaSel.closest('label') : null;
+                  if (scheduleSection) {
+                    if (destinoSel.value === 'horario') {
+                      scheduleSection.style.display = 'block';
+                    } else {
+                      scheduleSection.style.display = 'none';
+                    }
+                  }
+                  if (lunchSection) {
+                    if (destinoSel.value === 'observacoes') {
+                      lunchSection.style.display = 'block';
+                    } else {
+                      lunchSection.style.display = 'none';
+                    }
+                  }
+                  // esconder seletor de sala apenas quando Organização do almoço estiver ativa
+                  if (salaLabel) {
+                    if (destinoSel.value === 'observacoes') {
+                      salaLabel.style.display = 'none';
+                    } else {
+                      salaLabel.style.display = '';
+                    }
+                  }
+                });
+              }
+            } 
+          }); 
+          category.dispatchEvent(new Event('change')); 
+        }
+
+        // Interceptar submissão do formulário
+        try {
+          var addForm = document.getElementById('addContentForm');
+          var submitBtn = document.getElementById('submitAddContentBtn');
+          if (addForm) {
+            addForm.addEventListener('submit', function(ev){
+              try {
+                ev.preventDefault();
+                if (submitBtn) { submitBtn.disabled = true; submitBtn.dataset._orig = submitBtn.innerHTML; submitBtn.innerHTML = 'Enviando...'; }
+                var fd = new FormData(addForm);
+                
+                fetch('/api/adicionar/aula', {
+                  method: 'POST',
+                  body: fd,
+                  credentials: 'same-origin',
+                  headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                })
+                .then(function(resp){
+                  return resp.json().then(function(j){ if (!resp.ok) throw j; return j; });
+                })
+                .then(function(json){
+                  if (json && json.ok) {
+                    try { hide(); } catch(e){}
+                    try {
+                      var destinoVal = json.destino || fd.get('destino') || '';
+                      var targetPath = '/conteudo/aula';
+                      if (destinoVal) targetPath = '/conteudo/aula?filter=' + encodeURIComponent(destinoVal);
+                      try {
+                        window.carregarConteudo(targetPath);
+                      } catch(e) {
+                        try { window.location.reload(); } catch(e2){}
+                      }
+                    } catch(e) { console.error('Erro ao recarregar fragmento após criação:', e); }
+                  } else {
+                    alert((json && json.error) ? json.error : 'Erro ao criar conteúdo');
+                  }
+                })
+                .catch(function(err){
+                  try {
+                    var msg = (err && err.error) ? err.error : (err && err.message) ? err.message : 'Erro ao enviar requisição';
+                    alert(msg);
+                  } catch(e) { console.error('Erro no catch do submit AJAX', e); }
+                })
+                .finally(function(){ if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = submitBtn.dataset._orig || 'Lançar conteúdo'; } });
+              } catch(e) { console.error('submit handler error', e); }
+            });
+          }
+        } catch(e) { console.error('AJAX submit init error', e); }
+      } catch(e) { console.error('Modal add content init error', e); }
+    })();
+  </script>
+
+  <script>
+    // Script para salvar/carregar a planilha dentro do modal (usa API /api/schedule/aula)
+    (function(){
+      try{
+        var saveBtn = null;
+        var loadBtn = null;
+        var form = null;
+
+        // Toast helper (discreto) — expõe `window.showToast(message, type)`
+        function ensureToastContainer(){
+          if (document.getElementById('toastContainer')) return document.getElementById('toastContainer');
+          var c = document.createElement('div');
+          c.id = 'toastContainer';
+          c.style.position = 'fixed';
+          c.style.right = '16px';
+          c.style.bottom = '16px';
+          c.style.zIndex = 12000;
+          c.style.display = 'flex';
+          c.style.flexDirection = 'column';
+          c.style.gap = '8px';
+          document.body.appendChild(c);
+          return c;
+        }
+
+        function showToast(message, type){
+          try{
+            // prevent identical toasts within 5 seconds
+            window._toastHistory = window._toastHistory || {};
+            var key = (type || 'info') + '::' + String(message || '');
+            var now = Date.now();
+            var last = window._toastHistory[key] || 0;
+            if (now - last < 5000) return; // skip duplicate
+            window._toastHistory[key] = now;
+
+            var container = ensureToastContainer();
+            var t = document.createElement('div');
+            t.className = 'toast-item';
+            t.style.minWidth = '180px';
+            t.style.padding = '10px 12px';
+            t.style.borderRadius = '8px';
+            t.style.boxShadow = '0 6px 18px rgba(0,0,0,0.12)';
+            t.style.color = '#fff';
+            t.style.fontSize = '13px';
+            t.style.opacity = '0';
+            t.style.transition = 'opacity 200ms ease, transform 200ms ease';
+            t.style.transform = 'translateY(6px)';
+            if(type === 'success') t.style.background = '#28a745';
+            else if(type === 'warning') t.style.background = '#ff9800';
+            else if(type === 'error') t.style.background = '#d32f2f';
+            else t.style.background = '#333';
+            t.textContent = message;
+            container.appendChild(t);
+            // animate in
+            requestAnimationFrame(function(){ t.style.opacity = '1'; t.style.transform = 'translateY(0)'; });
+            // remove DOM after visible time
+            setTimeout(function(){
+              t.style.opacity = '0'; t.style.transform = 'translateY(6px)';
+              setTimeout(function(){ try{ container.removeChild(t); }catch(e){} }, 220);
+            }, 3200);
+            // clear history entry after 5s so identical toasts may appear later
+            setTimeout(function(){ try{ delete window._toastHistory[key]; }catch(e){} }, 5200);
+          }catch(e){ console.log('showToast failed', e); }
+        }
+        window.showToast = showToast;
+
+        function getElements(){
+          saveBtn = document.getElementById('saveScheduleBtn');
+          loadBtn = document.getElementById('loadScheduleBtn');
+          form = document.getElementById('scheduleFormModal');
+        }
+
+        function getSala(){
+          var sel = document.querySelector('#addContentModal select[name="sala"]');
+          return (sel && sel.value) ? sel.value : 'default';
+        }
+
+        function gather(){
+          var data = {};
+          if (!form) return data;
+          var inputs = form.querySelectorAll('input[name]');
+          inputs.forEach(function(i){ data[i.name] = i.value; });
+          return data;
+        }
+        function apply(data){
+          if(!data || !form) return;
+          console.log('Aplicando dados:', data);
+          var inputs = form.querySelectorAll('input[name]');
+          console.log('Inputs encontrados:', inputs.length);
+          inputs.forEach(function(i){ 
+            if(data.hasOwnProperty(i.name)) {
+              console.log('Preenchendo:', i.name, '=', data[i.name]);
+              i.value = data[i.name]; 
+            }
+          });
+        }
+
+        function saveToLocal(sala, data){ try{ localStorage.setItem('aula_schedule_'+sala, JSON.stringify(data)); }catch(e){ console.error('localStorage save failed', e); }}
+
+        function doLoad(){
+          getElements();
+          var sala = getSala();
+          try{ showToast('Carregando agenda: ' + sala, 'info'); }catch(e){}
+          fetch('/api/schedule/aula?sala=' + encodeURIComponent(sala), { credentials: 'same-origin' })
+            .then(function(resp){ return resp.json(); })
+            .then(function(json){ 
+              console.log('Response doLoad:', json);
+              if(json && json.ok && json.data){ 
+                console.log('Dados encontrados no servidor:', json.data);
+                apply(json.data); 
+                try{ showToast('Agenda carregada para ' + sala, 'success'); }catch(e){}
+                return; 
+              } 
+              var d = localStorage.getItem('aula_schedule_'+sala); 
+              if(d) {
+                console.log('Usando dados do localStorage');
+                apply(JSON.parse(d)); 
+                try{ showToast('Agenda carregada (offline) para ' + sala, 'warning'); }catch(e){}
+              } else {
+                console.log('Nenhum dado encontrado');
+              }
+            })
+            .catch(function(err){ 
+              console.error('Erro ao carregar schedule', err); 
+              var d = localStorage.getItem('aula_schedule_'+sala); 
+              if(d) apply(JSON.parse(d)); 
+            });
+        }
+
+        function doSave(){
+          getElements();
+          var sala = getSala();
+          var payload = { sala: sala, data: gather() };
+          fetch('/api/schedule/aula', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), credentials: 'same-origin'
+          })
+          .then(function(resp){ return resp.json().then(function(j){ if(!resp.ok) throw j; return j; }); })
+          .then(function(json){ 
+            try{ showToast('Agenda salva no servidor', 'success'); }catch(e){}
+            saveToLocal(sala, payload.data); 
+            try{ 
+              if(window.carregarConteudo){ 
+                // recarrega o fragmento passando a sala selecionada para admins
+                window.carregarConteudo('/conteudo/aula?filter=horario&sala=' + encodeURIComponent(sala)); 
+              } 
+            }catch(e){ 
+              console.error('Erro ao recarregar:', e);
+            } 
+          })
+          .catch(function(err){ 
+            console.error('Erro ao salvar schedule', err); 
+            try{ 
+              saveToLocal(sala, payload.data); 
+              try{ showToast('Falha no servidor — salvo localmente', 'warning'); }catch(e){}
+            }catch(e){ console.error('Erro ao salvar localmente:', e); } 
+          });
+        }
+
+
+        // --- Lunch organization handlers ---
+        var ALLOWED_SALAS = (function(){ try{ return {{ allowed_salas|tojson }}; }catch(e){ return []; } })();
+        var lunchSaveBtn = null;
+        var lunchDaySel = null;
+        var lunchList = null;
+        var unsavedLunch = {}; // keep changes per day until user saves
+
+        function getLunchElements(){
+          lunchSaveBtn = document.getElementById('saveLunchBtn');
+          lunchDaySel = document.getElementById('lunchDaySelect');
+          lunchList = document.getElementById('lunchList');
+        }
+
+        function renderLunchList(order){
+          if(!lunchList) return;
+          lunchList.innerHTML = '';
+          var base = ALLOWED_SALAS || [];
+          // start with provided order, then append remaining salas
+          var used = new Set(order || []);
+          var combined = (order || []).slice();
+          base.forEach(function(s){ if(!used.has(s)) combined.push(s); });
+          combined.forEach(function(s, idx){
+            var li = document.createElement('li');
+            li.style.display='flex'; li.style.alignItems='center'; li.style.justifyContent='space-between'; li.style.padding='6px'; li.style.border='1px solid #eee'; li.style.borderRadius='6px';
+            var txt = document.createElement('div'); txt.textContent = (idx+1) + '. ' + s; txt.style.flex='1';
+            var controls = document.createElement('div'); controls.style.display='flex'; controls.style.gap='6px';
+            var up = document.createElement('button'); up.type='button'; up.textContent='▲'; up.title='Mover para cima'; up.className='btn';
+            var down = document.createElement('button'); down.type='button'; down.textContent='▼'; down.title='Mover para baixo'; down.className='btn';
+            up.addEventListener('click', function(){
+              var i = combined.indexOf(s); if(i>0){ var t=combined[i-1]; combined[i-1]=combined[i]; combined[i]=t; renderLunchList(combined); }
+            });
+            down.addEventListener('click', function(){
+              var i = combined.indexOf(s); if(i < combined.length-1){ var t=combined[i+1]; combined[i+1]=combined[i]; combined[i]=t; renderLunchList(combined); }
+            });
+            controls.appendChild(up); controls.appendChild(down);
+            li.appendChild(txt); li.appendChild(controls);
+            lunchList.appendChild(li);
+          });
+          // store current combined on element for retrieval
+          lunchList.dataset._current = JSON.stringify(combined);
+        }
+
+        function gatherLunchOrder(){
+          try{ if(lunchList && lunchList.dataset._current) return JSON.parse(lunchList.dataset._current); }catch(e){}
+          return [];
+        }
+
+        function doLoadLunch(){
+          getLunchElements();
+          var day = (lunchDaySel && lunchDaySel.value) ? lunchDaySel.value : 'segunda';
+          // if we have unsaved changes for this day, render them instead of fetching
+          if(unsavedLunch[day]){
+            renderLunchList(unsavedLunch[day]);
+            return;
+          }
+          fetch('/api/lunch?day=' + encodeURIComponent(day), { credentials: 'same-origin' })
+            .then(function(r){ return r.json(); })
+            .then(function(j){ if(j && j.ok){ renderLunchList(j.order || []); showToast('Ordem carregada para ' + day, 'success'); } else { renderLunchList([]); showToast('Nenhuma ordem encontrada para ' + day, 'warning'); } })
+            .catch(function(err){ console.error('Erro ao carregar lunch', err); renderLunchList([]); });
+        }
+
+        function doSaveLunch(){
+          getLunchElements();
+          var day = (lunchDaySel && lunchDaySel.value) ? lunchDaySel.value : 'segunda';
+          var order = gatherLunchOrder();
+          // save local copy and send to server
+          unsavedLunch[day] = order;
+          var payload = { day: day, order: order };
+          fetch('/api/lunch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), credentials: 'same-origin' })
+            .then(function(resp){ return resp.json().then(function(j){ if(!resp.ok) throw j; return j; }); })
+            .then(function(json){
+              // on success remove unsaved state for this day
+              try{ delete unsavedLunch[day]; }catch(e){}
+              showToast('Ordem salva para ' + day, 'success');
+            })
+            .catch(function(err){ console.error('Erro ao salvar lunch', err); showToast('Falha ao salvar (ver console)', 'error'); });
+        }
+
+        // bind buttons when modal opens
+        document.addEventListener('click', function(ev){
+          // when opening modal (open button) or when modal shown, initialize buttons
+          if (ev.target && ev.target.id === 'openAddContentBtn'){
+            setTimeout(function(){ 
+              getElements(); 
+              if(saveBtn && !saveBtn.dataset._saveBound){ saveBtn.addEventListener('click', doSave); saveBtn.dataset._saveBound = '1'; }
+              // lunch bindings
+              getLunchElements();
+              if(lunchSaveBtn && !lunchSaveBtn.dataset._saveBound){ lunchSaveBtn.addEventListener('click', doSaveLunch); lunchSaveBtn.dataset._saveBound = '1'; }
+              if(lunchDaySel && !lunchDaySel.dataset._changeBound){ lunchDaySel.addEventListener('change', function(){
+                // persist current day's unsaved changes in memory before switching
+                try{ var cur = (lunchDaySel && lunchDaySel.dataset._currentDay) ? lunchDaySel.dataset._currentDay : null; if(cur){ unsavedLunch[cur] = gatherLunchOrder(); } }catch(e){}
+                // update dataset to new day
+                lunchDaySel.dataset._currentDay = lunchDaySel.value;
+                doLoadLunch();
+              }); lunchDaySel.dataset._changeBound = '1'; }
+              // vincular mudança de sala para recarregar automaticamente (apenas uma vez por elemento)
+              var salaSel = document.querySelector('#addContentModal select[name="sala"]');
+              try{
+                if(salaSel && !salaSel.dataset._loadBound){
+                  salaSel.addEventListener('change', function(){ doLoad(); });
+                  salaSel.dataset._loadBound = '1';
+                }
+              }catch(e){}
+              doLoad(); 
+              // carregar lunch por padrão quando modal abre
+              try{ lunchDaySel && (lunchDaySel.dataset._currentDay = lunchDaySel.value); doLoadLunch(); }catch(e){}
+            }, 120);
+          }
+        });
+
+      }catch(e){ console.error('Modal schedule init error', e); }
+    })();
+  </script>
+  {% include 'edit_content_modal.html' %}
+  {% include 'delete_content_handler.html' %}
+{% endif %}

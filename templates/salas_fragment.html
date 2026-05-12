@@ -1,0 +1,28 @@
+<div class="salas-panel" style="min-width:320px; max-width:800px; padding:18px; background:#fff; border-radius:8px; box-shadow:0 6px 20px rgba(0,0,0,.12);">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+    <h2 style="margin:0;font-size:20px;">Salas</h2>
+    <button id="salas-close-btn" style="background:#eee;border:none;padding:6px 10px;border-radius:6px;cursor:pointer;">Fechar</button>
+  </div>
+  <div id="salas-messages" style="margin-bottom:8px;color:#a00"></div>
+  <div style="margin-bottom:12px;">
+    <ul id="salas-list" style="list-style:none;padding-left:0;margin:0;">
+      {% for s in salas %}
+        <li style="padding:6px 0;border-bottom:1px solid #f0f0f0;display:flex;align-items:center;justify-content:space-between;" data-name="{{ s }}">
+          <span>{{ s }}</span>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button class="btn ghost small view-accounts" data-name="{{ s }}">Contas</button>
+            <button class="btn ghost small delete-sala" data-name="{{ s }}">Excluir</button>
+          </div>
+        </li>
+      {% else %}
+        <li style="padding:6px 0;color:#666;">Nenhuma sala cadastrada.</li>
+      {% endfor %}
+    </ul>
+  </div>
+  <form id="add-sala-form">
+    <div style="display:flex;gap:8px;">
+      <input name="name" id="sala-name-input" placeholder="Nome da sala" style="flex:1;padding:8px;border:1px solid #ddd;border-radius:6px;">
+      <button type="submit" class="btn primary">Adicionar</button>
+    </div>
+  </form>
+</div>

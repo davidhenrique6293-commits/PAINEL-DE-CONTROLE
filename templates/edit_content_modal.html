@@ -1,0 +1,64 @@
+
+<script>
+// Função global para abrir modal de edição - carrega o template específico via AJAX
+window.editItem = function(contentId) {
+  console.log('[editItem] Abrindo modal de edição para ID:', contentId);
+  
+  if (!contentId || contentId <= 0) {
+    console.error('[editItem] ID inválido:', contentId);
+    return false;
+  }
+  
+  // Buscar o modal HTML específico do tipo de conteúdo
+  fetch('/modal/editar/' + contentId, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+  })
+  .then(function(resp) {
+    if (!resp.ok) throw new Error('Erro ao carregar modal: ' + resp.status);
+    return resp.text();
+  })
+  .then(function(html) {
+    // Remover modal anterior se existir
+    var oldBackdrop = document.querySelector('[style*="fixed"][style*="inset"][style*="backdrop"]');
+    var oldModal = document.getElementById('editContentModal');
+    if (oldBackdrop) try { document.body.removeChild(oldBackdrop); } catch(e) {}
+    if (oldModal) try { document.body.removeChild(oldModal); } catch(e) {}
+    
+    // Criar container temporário para processar o HTML
+    var tempDiv = document.createElement('div');
+    tempDiv.innerHTML = html;
+    
+    // Extrair scripts antes de adicionar ao DOM
+    var scripts = tempDiv.querySelectorAll('script');
+    var scriptContents = [];
+    scripts.forEach(function(script) {
+      if (script.textContent) {
+        scriptContents.push(script.textContent);
+      }
+      script.remove();
+    });
+    
+    // Adicionar o restante do HTML ao body
+    while (tempDiv.firstChild) {
+      document.body.appendChild(tempDiv.firstChild);
+    }
+    
+    // Executar scripts
+    scriptContents.forEach(function(content) {
+      try {
+        eval(content);
+      } catch(e) {
+        console.error('Erro ao executar script do modal:', e);
+      }
+    });
+  })
+  .catch(function(err) {
+    console.error('Erro ao carregar modal de edição:', err);
+    alert('Erro ao abrir modal de edição: ' + err.message);
+  });
+  
+  return false;
+};
+</script>

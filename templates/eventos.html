@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sala do Futuro - Eventos</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="container">
+  <div class="sidebar">
+    <h2>Sala do Futuro</h2>
+    <ul>
+  <li><a href="/inicio">Início</a></li>
+      <li><a href="/divulgacao">Divulgação</a></li>
+      <li><a href="/eventos">Eventos</a></li>
+      <li><a href="/atividades">Atividades</a></li>
+      <li><a href="/aula">Aula</a></li>
+      <li><a href="/reunioes">Reuniões</a></li>
+    </ul>
+  </div>
+  <div class="content">
+    <h1>Página Eventos</h1>
+    <p>Conteúdo da página Eventos vai aqui.</p>
+    {% include 'content_layout.html' %}
+  </div>
+</div>
+</body>
+</html>

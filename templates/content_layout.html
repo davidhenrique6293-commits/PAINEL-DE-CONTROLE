@@ -1,0 +1,83 @@
+{% macro render_contents(contents, sala, heading=None) -%}
+  {%- if heading %}
+    <h3>{{ heading }}</h3>
+  {%- endif %}
+
+  {%- if contents and contents|length > 0 %}
+    {%- for item in contents %}
+      {# ocultar provas já entregues pelo aluno para evitar reaplicar a mesma prova #}
+      {%- if not (('submitted' in item.keys() and item['submitted']) and ('kind' in item.keys() and item['kind'] == 'provas') and (not session.get('is_admin'))) %}
+      <article class="content-item {{ item['kind'] if 'kind' in item.keys() else '' }}" data-content-id="{{ item['id'] if 'id' in item.keys() else '' }}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+          {% set detalhes_url = '/conteudo/' + (item['id']|string) + '/detalhes' %}
+          {% if destino %}
+            {% set detalhes_url = detalhes_url + '?destino=' + (destino|urlencode) %}
+          {% elif tipo %}
+            {% set detalhes_url = detalhes_url + '?tipo=' + (tipo|urlencode) %}
+          {% elif categoria %}
+            {% set detalhes_url = detalhes_url + '?categoria=' + (categoria|urlencode) %}
+          {% endif %}
+          
+          <button class="content-button" onclick="window.carregarConteudo('{{ detalhes_url }}'); return false;" style="flex:1;text-decoration:none;color:inherit;display:block;padding:16px;background:#f9f9f9;border-radius:8px;border:2px solid #eee;transition:all 0.3s ease;cursor:pointer;text-align:left;font-family:inherit;font-size:inherit;" title="Clique para ver detalhes completos">
+            <div style="flex:1;">
+              {%- if item['title'] %}<h4 style="margin:0 0 8px 0;">{{ item['title'] }}</h4>{%- endif %}
+
+              {# Removido: rótulo de 'Especificação' das listagens, pois os detalhes completos
+                 já são exibidos na visualização de conteúdo. #}
+              
+              {# Mostrar matéria quando disponível #}
+              {% if 'materia' in item.keys() and item['materia'] %}
+                <div class="content-materia" style="font-size:13px;color:#475569;margin-top:6px;"><strong>📚 Matéria:</strong> {{ item['materia'] }}</div>
+              {% endif %}
+
+              <div class="content-dates" style="font-size:13px;color:#999;margin-top:12px;display:flex;gap:16px;flex-wrap:wrap;">
+                {% if 'start_date' in item.keys() and item['start_date'] %}
+                    {% if 'kind' in item.keys() and item['kind'] == 'reunioes' %}
+                    <div class="start-date"><strong>📅 Data da reunião:</strong> {{ item['start_date']|fmt_date }}</div>
+                  {% elif 'kind' in item.keys() and item['kind'] == 'eventos' %}
+                    <div class="start-date"><strong>📅 Data do Evento:</strong> {{ item['start_date']|fmt_date }}</div>
+                  {% elif 'kind' in item.keys() and item['kind'] == 'divulgacao' %}
+                    <div class="start-date"><strong>📅 Lançamento da Divulgação:</strong> {{ item['start_date']|fmt_date }}</div>
+                  {% else %}
+                    <div class="start-date"><strong>📅 Início:</strong> {{ item['start_date']|fmt_date }}</div>
+                  {% endif %}
+                {% endif %}
+                {% if 'due_date' in item.keys() and item['due_date'] and (not ('kind' in item.keys() and item['kind'] in ('reunioes','eventos','divulgacao'))) %}
+                  <div class="due-date"><strong>⏰ Entrega:</strong> {{ item['due_date']|fmt_date }}</div>
+                {% endif %}
+              </div>
+
+              <div class="content-meta" style="font-size:12px;color:#bbb;margin-top:8px;"><small>
+                {%- if 'author' in item.keys() and item['author'] %}
+                  <strong>Autor:</strong> {{ item['author'] }}
+                  {%- if 'created_at' in item.keys() and item['created_at'] %}
+                    &nbsp;|&nbsp;
+                  {%- endif %}
+                {%- endif %}
+                {%- if 'created_at' in item.keys() and item['created_at'] %}
+                  Criado em: {{ item['created_at']|fmt_date }}
+                {%- endif %}
+              </small></div>
+              {% if session.get('is_admin') and 'sala' in item.keys() and item['sala'] %}
+                <div class="content-sala" style="font-size:12px;color:#666;margin-top:6px;"><strong>📍 Sala:</strong> {{ item['sala'] }}</div>
+              {% endif %}
+            </div>
+          </button>
+
+          {% if session.get('is_admin') and item['id'] is defined %}
+            <div style="flex:0 0 auto;display:flex;gap:8px;flex-direction:column;">
+              <button class="btn-edit-content" data-content-id="{{ item['id'] }}" onclick="editItem({{ item['id'] }}); return false;" style="padding:6px 12px;font-size:14px;background:#3498db;color:#fff;border:none;border-radius:4px;cursor:pointer;" title="Editar conteúdo">✏️ Editar</button>
+              <button class="btn-delete-content" data-content-id="{{ item['id'] }}" style="padding:6px 12px;font-size:14px;background:#e74c3c;color:#fff;border:none;border-radius:4px;cursor:pointer;" title="Apagar conteúdo">🗑️ Apagar</button>
+            </div>
+          {% endif %}
+        </div>
+      </article>
+      {%- endif %}
+    {%- endfor %}
+  {%- else %}
+    {{ caller() }}
+  {%- endif %}
+{%- endmacro %}
+
+{% include 'edit_content_modal.html' %}
+

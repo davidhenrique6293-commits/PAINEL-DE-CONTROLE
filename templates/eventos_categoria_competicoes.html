@@ -1,0 +1,15 @@
+{% from 'content_layout.html' import render_contents %}
+
+<section class="content-hero">
+  <div class="hero-inner">
+    <h2>Competições</h2>
+    <p class="hero-sub">Torneios, olimpíadas e competições internas.</p>
+  </div>
+</section>
+
+<section class="content-updates">
+  {% set heading = 'Competições e torneios' %}
+  {% call render_contents(contents, sala, heading) %}
+    <p>Não há competições agendadas no momento.</p>
+  {% endcall %}
+</section>

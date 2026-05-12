@@ -1,0 +1,19 @@
+{% from 'content_layout.html' import render_contents %}
+
+<section class="content-hero">
+  <div class="hero-inner">
+    <h2>Minhas atividades</h2>
+    <p class="hero-sub">Atividades atribuídas à sua turma ({{ sala }}).</p>
+  </div>
+</section>
+
+<section class="content-updates">
+  {% set heading = 'Minhas atividades' %}
+  {% if contents and contents|length > 0 %}
+    {% call render_contents(contents, sala, heading) %}{% endcall %}
+  {% else %}
+    {% call render_contents([], sala, heading) %}
+      <p>Você não possui atividades pendentes no momento.</p>
+    {% endcall %}
+  {% endif %}
+</section>

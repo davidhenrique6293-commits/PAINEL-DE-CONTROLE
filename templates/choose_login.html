@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Escolha de Acesso - Painel</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <main class="choose-page">
+      <section class="choose-card" role="region" aria-labelledby="choose-title">
+        <h2 id="choose-title">Como deseja entrar?</h2>
+        <p class="muted">Escolha o tipo de acesso.</p>
+        <div class="choose-actions" role="group" aria-label="Opções de login">
+          <a class="btn ghost" href="{{ url_for('login') }}?as=aluno">Entrar como Aluno</a>
+          <a class="btn primary" href="{{ url_for('admin_login') }}">Entrar como ADM</a>
+        </div>
+        <p class="muted small" style="margin-top:16px">Se você for aluno, use o botão "Aluno"; administradores use o botão "ADM".</p>
+      </section>
+    </main>
+  </body>
+</html>

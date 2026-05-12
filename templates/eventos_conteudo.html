@@ -1,0 +1,39 @@
+{% from 'content_layout.html' import render_contents %}
+{% include 'add_content_eventos.html' %}
+
+<section class="content-hero">
+    <div class="hero-inner">
+        <h2>Eventos</h2>
+        <p class="hero-sub">Calendário de eventos, feiras, competições e atividades especiais.</p>
+    </div>
+</section>
+
+<section class="content-cards">
+    <div class="cards-grid" role="list">
+        <div class="card" data-href="/conteudo/eventos?categoria=Feiras" role="button" tabindex="0">
+            <div class="icon">🎪</div>
+            <div class="card-body">
+                <h4>Feiras</h4>
+                <p>Feiras e exposições temáticas.</p>
+            </div>
+        </div>
+        <div class="card" data-href="/conteudo/eventos?categoria=Competições" role="button" tabindex="0">
+            <div class="icon">🏆</div>
+            <div class="card-body">
+                <h4>Competições</h4>
+                <p>Torneios e olimpíadas.</p>
+            </div>
+        </div>
+        <div class="card" data-href="/conteudo/eventos?categoria=Outros" role="button" tabindex="0">
+            <div class="icon">📅</div>
+            <div class="card-body">
+                <h4>Outros</h4>
+                <p>Eventos variados.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+
+

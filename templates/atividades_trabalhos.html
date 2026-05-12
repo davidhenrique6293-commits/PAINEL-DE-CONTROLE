@@ -1,0 +1,19 @@
+{% from 'content_layout.html' import render_contents %}
+
+<section class="content-hero">
+  <div class="hero-inner">
+    <h2>Trabalhos</h2>
+    <p class="hero-sub">Projetos e trabalhos com prazos de entrega.</p>
+  </div>
+</section>
+
+<section class="content-updates">
+  {% set heading = 'Trabalhos' %}
+  {% if contents and contents|length > 0 %}
+    {% call render_contents(contents, sala, heading) %}{% endcall %}
+  {% else %}
+    {% call render_contents([], sala, heading) %}
+      <p>Não há trabalhos agendados para sua sala no momento.</p>
+    {% endcall %}
+  {% endif %}
+</section>

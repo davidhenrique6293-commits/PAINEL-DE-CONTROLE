@@ -1,0 +1,14 @@
+<section class="hero">
+  <div class="hero-inner">
+    <h2>Olá, {{ user.name if user else 'Administrador' }}</h2>
+    <p>Use este painel para gerenciamento de conteúdos. Apenas ações administrativas estão disponíveis aqui.</p>
+  </div>
+</section>
+
+<section class="admin-area">
+  <div style="display:flex; align-items:center; justify-content:center; padding:40px;">
+    {% if session.get('admin_cargo') and session.get('admin_cargo') == 'moderador' %}
+      <a href="{{ url_for('admin_contents') }}" class="btn btn-primary" style="font-size:18px; padding:16px 26px;">➕ Adicionar conteúdo</a>
+    {% endif %}
+  </div>
+</section>

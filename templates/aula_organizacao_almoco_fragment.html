@@ -1,0 +1,46 @@
+{% from 'content_layout.html' import render_contents %}
+
+<section class="content-hero">
+    <div class="hero-inner">
+        <h2>Organização do almoço</h2>
+        <p class="hero-sub">Informações e avisos sobre a organização do almoço ({{ sala }}).</p>
+    </div>
+</section>
+<section style="margin:12px 0;">
+    <label>Escolha o dia da semana:<br>
+        <select id="viewLunchDay" class="form-input" style="width:220px;">
+            <option value="segunda">Segunda</option>
+            <option value="terca">Terça</option>
+            <option value="quarta">Quarta</option>
+            <option value="quinta">Quinta</option>
+            <option value="sexta">Sexta</option>
+        </select>
+    </label>
+    <div id="lunchView" class="card lunch-card" style="margin-top:12px;max-width:720px;">
+        <div id="lunchViewContent" style="min-height:48px;">Carregando...</div>
+    </div>
+</section>
+
+<script>
+(function(){
+    function renderOrder(order){
+        var c = document.getElementById('lunchViewContent');
+        if(!c) return;
+        if(!order || !order.length){ c.innerHTML = '<em>Nenhuma ordem definida para este dia.</em>'; return; }
+        var ul = document.createElement('ol'); ul.style.paddingLeft='18px';
+        order.forEach(function(s){ var li = document.createElement('li'); li.textContent = s; ul.appendChild(li); });
+        c.innerHTML = ''; c.appendChild(ul);
+    }
+
+    function load(day){
+        var tgt = '/api/lunch?day=' + encodeURIComponent(day);
+        fetch(tgt, { credentials: 'same-origin' })
+            .then(function(r){ return r.json(); })
+            .then(function(j){ if(j && j.ok){ renderOrder(j.order || []); } else { renderOrder([]); } })
+            .catch(function(){ renderOrder([]); });
+    }
+
+    var sel = document.getElementById('viewLunchDay');
+    if(sel){ sel.addEventListener('change', function(){ load(sel.value); }); load(sel.value); }
+})();
+</script>

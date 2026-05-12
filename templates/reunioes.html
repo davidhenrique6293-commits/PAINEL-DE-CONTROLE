@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PAINEL DE CONTROLE - Reuniões</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="app-sidebar" id="sidebar">
+        <button class="menu-toggle" id="toggleBtn">☰</button>
+        <div class="brand">
+          <div class="brand-title">PAINEL DE CONTROLE</div>
+        </div>
+        <nav class="nav">
+          <a href="/inicio" class="nav-item">Início</a>
+          <a href="/atividades" class="nav-item">Atividades</a>
+          <a href="/aula" class="nav-item">Aula</a>
+          <a href="/reunioes" class="nav-item active">Reuniões</a>
+          <a href="/divulgacao" class="nav-item">Divulgação</a>
+          <a href="/eventos" class="nav-item">Eventos</a>
+        </nav>
+        <div class="sidebar-footer">
+          {% if session.get('is_admin') %}
+            {% if session.get('admin_cargo') and session.get('admin_cargo') == 'moderador' %}
+              <a href="#" class="side-salas" data-target="/admin/salas_ui">Salas</a>
+            {% endif %}
+          {% endif %}
+          <a href="#" data-target="{{ '/admin/settings' if session.get('is_admin') else '/conteudo/settings' }}" class="side-settings">Configurações</a>
+          <a href="/logout" class="logout-btn">Sair</a>
+        </div>
+      </aside>
+
+      <main class="app-main">
+        <header class="topbar">
+          <div class="topbar-center">{{ user.name if user else 'PAINEL' }}</div>
+          <div class="topbar-right" id="accountToggle" aria-haspopup="true" aria-expanded="false" role="button" tabindex="0">
+            <div class="user-bubble">
+              {% if avatar_url %}
+                <img src="{{ avatar_url }}" alt="avatar" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+              {% else %}
+                {% if user and (user.avatar_filename if user is not none else None) %}
+                  <img src="{{ url_for('static', filename='uploads/avatars/' ~ user.avatar_filename) }}" alt="avatar" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+                {% else %}
+                  {{ user.name[:1] if user and user.name else 'U' }}
+                {% endif %}
+              {% endif %}
+            </div>
+            <div class="user-meta">{{ user.name if user else 'Usuário' }}<br><small>Sala: {{ user.sala if user else '' }}</small></div>
+            <div class="account-menu" id="accountMenu" aria-hidden="true">
+              <div class="account-card">
+                <div class="account-left">
+                  <div class="account-avatar">
+                    {% if avatar_url %}
+                      <img src="{{ avatar_url }}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+                    {% else %}
+                      {% if user and (user.avatar_filename if user is not none else None) %}
+                        <img src="{{ url_for('static', filename='uploads/avatars/' ~ user.avatar_filename) }}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+                      {% else %}
+                        {{ user.name[:1] if user and user.name else 'U' }}
+                      {% endif %}
+                    {% endif %}
+                  </div>
+                </div>
+                <div class="account-body">
+                  <div class="account-name">{{ user.name if user else 'Usuário' }}</div>
+                  <div class="account-email">{{ user.email if user and user.email else '' }}</div>
+                  <div class="account-sala">Sala: {{ sala if sala else '' }}</div>
+                </div>
+                <div class="account-actions">
+                  <a href="#" data-target="{{ '/admin/settings' if session.get('is_admin') else '/conteudo/settings' }}" class="account-settings">Configurações</a>
+                  <a href="/logout" class="account-logout">Sair</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div id="main-content">
+          {% include 'reunioes_conteudo.html' %}
+        </div>
+      </main>
+    </div>
+  <script src="{{ url_for('static', filename='admin_salas.js') }}"></script>
+
+    <script>window.IS_ADMIN = {{ 'true' if session.get('is_admin') else 'false' }};</script>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+    <script>
+      // Marcar visualmente o card correto quando a página de Reuniões é carregada diretamente
+      (function(){
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var tipo = params.get('tipo');
+          if (tipo) {
+            var sel = '.card[href="/reunioes?tipo=' + encodeURIComponent(tipo) + '"]';
+            var el = document.querySelector(sel);
+            if (el) {
+              el.classList.add('active');
+              el.setAttribute('aria-pressed','true');
+            }
+          }
+        } catch(e) { /* ignore */ }
+      })();
+    </script>
+  </body>
+</html>

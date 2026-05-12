@@ -1,0 +1,76 @@
+{% extends 'content_layout.html' %}
+{% block content %}
+<div class="admin">
+  <h2>Admin - Conteúdos por Sala</h2>
+  <form method="get" action="{{ url_for('admin_contents') }}">
+    <input type="hidden" name="key" value="{{ key }}">
+    <label>Sala:
+      <select name="sala">
+        <option value="">-- escolha --</option>
+        {% for s in allowed_salas %}
+        <option value="{{ s }}" {% if s == sala %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Kind:
+      <select name="kind">
+        <option value="">-- qualquer --</option>
+        {% for k in allowed_kinds %}
+        <option value="{{ k }}" {% if k == kind %}selected{% endif %}>{{ k }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">Filtrar</button>
+  </form>
+
+  <h3>Criar novo conteúdo</h3>
+  <form method="post" action="{{ url_for('admin_contents') }}">
+    <input type="hidden" name="key" value="{{ key }}">
+    <label>Sala:
+      <select name="sala">
+        {% for s in allowed_salas %}
+        <option value="{{ s }}">{{ s }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Kind:
+      <select name="kind">
+        {% for k in allowed_kinds %}
+        <option value="{{ k }}">{{ k }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Título: <input name="title"></label>
+    <label>Body: <textarea name="body" rows="4"></textarea></label>
+    <button type="submit">Criar</button>
+  </form>
+
+  <h3>Correção das Provas</h3>
+  {% if contents %}
+    <table>
+      <thead><tr><th>ID</th><th>Sala</th><th>Kind</th><th>Título</th><th>Criado</th><th>Ações</th></tr></thead>
+      <tbody>
+      {% for c in contents %}
+        <tr>
+          <td>{{ c['id'] }}</td>
+          <td>{{ c['sala'] }}</td>
+          <td>{{ c['kind'] }}</td>
+          <td>{{ c['title'] }}</td>
+          <td>{{ c['created_at']|fmt_date }}</td>
+          <td>
+            <a href="{{ url_for('admin_content_edit', cid=c['id'], key=key) }}">Editar</a>
+            <form method="post" action="{{ url_for('admin_content_delete', cid=c['id']) }}" style="display:inline">
+              <input type="hidden" name="key" value="{{ key }}">
+              <button type="submit" onclick="return confirm('Confirma exclusão?')">Excluir</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>Nenhum conteúdo encontrado para os filtros aplicados.</p>
+  {% endif %}
+</div>
+{% endblock %}
+<script src="{{ url_for('static', filename='admin_content.js') }}"></script>

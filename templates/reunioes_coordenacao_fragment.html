@@ -1,0 +1,19 @@
+{% from 'content_layout.html' import render_contents %}
+
+<section class="content-hero">
+  <div class="hero-inner">
+    <h2>Reuniões da Coordenação</h2>
+    <p class="hero-sub">Comunicados administrativos e reuniões gerais da coordenação.</p>
+  </div>
+</section>
+
+<section class="content-updates">
+  {% set heading = 'Reuniões da Coordenação' %}
+  {% if contents and contents|length > 0 %}
+    {% call render_contents(contents, sala, heading) %}{% endcall %}
+  {% else %}
+    {% call render_contents([], sala, heading) %}
+      <p>Não há reuniões da coordenação agendadas no momento.</p>
+    {% endcall %}
+  {% endif %}
+</section>

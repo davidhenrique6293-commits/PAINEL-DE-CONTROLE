@@ -1,0 +1,139 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Criação de Conta</title>
+    <link rel="stylesheet" href="/static/style.css">
+  </head>
+  <body>
+    <div class="signup-page">
+      <div class="signup-card">
+        <h1 class="title">Crie sua conta</h1>
+
+        {% if error %}
+          <div class="alert">{{ error }}</div>
+        {% endif %}
+
+        <form id="signupForm" method="post" action="{{ url_for('signup') }}" novalidate>
+          <div class="row">
+            <label for="email">Email</label>
+            <input id="email" type="email" name="email" value="{{ email|default('') }}" required autofocus />
+            {% if field_errors and field_errors.email %}
+              <div class="field-error">{{ field_errors.email }}</div>
+            {% endif %}
+          </div>
+
+          <div class="row two-cols">
+            <div>
+              <label for="name">Nome</label>
+              <input id="name" type="text" name="name" value="{{ name|default('') }}" />
+              {% if field_errors and field_errors.name %}
+                <div class="field-error">{{ field_errors.name }}</div>
+              {% endif %}
+            </div>
+            <div>
+              <label for="sala">Sala</label>
+              <select id="sala" name="sala" required>
+                <option value="">Escolha uma sala</option>
+                {% for s in allowed_salas %}
+                  <option value="{{ s }}" {% if s==sala %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+              </select>
+              {% if field_errors and field_errors.sala %}
+                <div class="field-error">{{ field_errors.sala }}</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="row two-cols">
+            <div>
+              <label for="password">Senha <small>(mín. 8 caracteres)</small></label>
+              <input id="password" type="password" name="password" minlength="8" required aria-describedby="pwdHelp" />
+              <div id="pwdHelp" class="hint">Use pelo menos 8 caracteres.</div>
+              {% if field_errors and field_errors.password %}
+                <div class="field-error">{{ field_errors.password }}</div>
+              {% endif %}
+            </div>
+            <div>
+              <label for="password2">Confirmar senha</label>
+              <input id="password2" type="password" name="password2" minlength="8" required />
+              {% if field_errors and field_errors.password2 %}
+                <div class="field-error">{{ field_errors.password2 }}</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="row options">
+            <label class="show"><input id="showPwd" type="checkbox" /> Mostrar senhas</label>
+            <button class="primary" type="submit">Criar conta</button>
+          </div>
+        </form>
+
+        <p class="muted">Já tem conta? <a href="{{ url_for('login') }}">Entrar</a></p>
+      </div>
+    </div>
+
+    <style>
+      :root{--bg:#f3f6f8;--card:#ffffff;--accent:#2b6ef6;--muted:#6b7280}
+      html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; background:var(--bg); color:#111}
+      .signup-page{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px}
+      .signup-card{width:100%;max-width:760px;background:var(--card);box-shadow:0 6px 24px rgba(17,24,39,0.08);border-radius:12px;padding:28px}
+      .title{margin:0 0 12px 0;font-size:1.6rem}
+      .alert{background:#fff4f4;border:1px solid #ffd2d2;color:#b40d0d;padding:10px;border-radius:6px;margin-bottom:12px}
+      form .row{margin-bottom:12px}
+      label{display:block;font-size:0.9rem;color:var(--muted);margin-bottom:6px}
+      input[type=text],input[type=email],input[type=password]{width:100%;padding:10px 12px;border:1px solid #e6e9ee;border-radius:8px;background:#fff;box-sizing:border-box}
+      .two-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+      .hint{color:#6b7280;font-size:0.85rem;margin-top:6px}
+      .field-error{color:#b40d0d;font-size:0.85rem;margin-top:6px}
+      .options{display:flex;align-items:center;justify-content:space-between}
+      .show{font-size:0.9rem;color:var(--muted)}
+      button.primary{background:linear-gradient(180deg,var(--accent),#1f56d9);color:#fff;border:none;padding:10px 16px;border-radius:8px;cursor:pointer}
+      .muted{color:var(--muted);font-size:0.95rem;text-align:center;margin-top:12px}
+      @media (max-width:640px){.two-cols{grid-template-columns:1fr}.signup-card{padding:18px}}
+    </style>
+
+    <script>
+      (function(){
+        var form = document.getElementById('signupForm');
+        var pwd = document.getElementById('password');
+        var pwd2 = document.getElementById('password2');
+        var show = document.getElementById('showPwd');
+
+        if(show){
+          show.addEventListener('change', function(){
+            var t = show.checked ? 'text' : 'password';
+            if(pwd) pwd.type = t;
+            if(pwd2) pwd2.type = t;
+          });
+        }
+
+        if(form){
+          form.addEventListener('submit', function(ev){
+            var errors = [];
+            var emailEl = document.getElementById('email');
+            if(!emailEl || !emailEl.value.trim()){
+              errors.push('Preencha o email');
+            }
+            var salaEl = document.getElementById('sala');
+            if(!salaEl || !salaEl.value.trim()){
+              errors.push('Preencha a sala');
+            }
+            if(pwd && pwd.value.length < 8){
+              errors.push('Senha muito curta (mínimo 8)');
+            }
+            if(pwd && pwd2 && pwd.value !== pwd2.value){
+              errors.push('As senhas não coincidem');
+            }
+            if(errors.length){
+              ev.preventDefault();
+              // show inline error simple fallback
+              alert(errors.join('\n'));
+              return false;
+            }
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,51 @@
+{% from 'content_layout.html' import render_contents %}
+{% include 'add_content_atividades.html'%}
+{% include 'edit_content_modal.html' %}
+
+<section class="content-hero">
+    <div class="hero-inner">
+        <h2>Atividades</h2>
+        <p class="hero-sub">Tarefas, prazos e entregas para a sua sala ({{ sala }}).</p>
+    </div>
+</section>
+
+<section class="content-cards">
+    <div class="cards-grid" role="list">
+        {% if not active_filter %}
+        <a class="card" role="listitem" href="/atividades?filter=minhas" data-href="/conteudo/atividades?filter=minhas" data-ajax="1" tabindex="0">
+            <div class="icon">📌</div>
+            <div class="card-body">
+                <h4>Minhas atividades</h4>
+                <p>Veja apenas as atividades atribuídas à sua turma.</p>
+            </div>
+        </a>
+
+        <a class="card" role="listitem" href="/atividades?filter=trabalhos" data-href="/conteudo/atividades?filter=trabalhos" data-ajax="1" tabindex="0">
+            <div class="icon">🧾</div>
+            <div class="card-body">
+                <h4>Trabalhos</h4>
+                <p>Atividades maiores, projetos e trabalhos a entregar.</p>
+            </div>
+        </a>
+        <a class="card" role="listitem" href="/atividades?filter=provas" data-href="/conteudo/atividades?filter=provas" data-ajax="1" tabindex="0">
+            <div class="icon">📝</div>
+            <div class="card-body">
+                <h4>Provas</h4>
+                <p>Provas e avaliações a consultar e aplicar.</p>
+            </div>
+        </a>
+        {% endif %}
+    </div>
+</section>
+
+{% if active_filter or (contents is defined and contents|length > 0) %}
+<section class="content-updates">
+        <h3>{% if active_filter == 'trabalhos' %}Trabalhos{% else %}Atividades{% endif %}</h3>
+
+                {% call render_contents(contents, sala, none) %}
+                    <p>Não há atividades registradas no momento.</p>
+                {% endcall %}
+</section>
+{% else %}
+
+{% endif %}

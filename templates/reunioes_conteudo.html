@@ -1,0 +1,29 @@
+{% from 'content_layout.html' import render_contents %}
+{% include 'add_content_reunioes.html' %}
+
+<section class="content-hero">
+    <div class="hero-inner">
+        <h2>Reuniões</h2>
+        <p class="hero-sub">Agendas de encontros, videoconferências e reuniões por matéria ou por turma.</p>
+    </div>
+</section>
+
+<section class="content-cards">
+    <div class="cards-grid reunioes-grid" role="list">
+    <a class="card" href="/reunioes?tipo=Turma" data-href="/conteudo/reunioes?tipo=Turma" data-ajax="1" role="listitem" aria-label="Reuniões de Turma">
+            <div class="icon">👥</div>
+            <div class="card-body">
+                <h4>Reuniões de Turma</h4>
+                <p>Reuniões com professor e turma.</p>
+            </div>
+        </a>
+
+    <a class="card" href="/reunioes?tipo=Coordenacao" data-href="/conteudo/reunioes?tipo=Coordenacao" data-ajax="1" role="listitem" aria-label="Reuniões da Coordenação">
+            <div class="icon">🏫</div>
+            <div class="card-body">
+                <h4>Reuniões da Coordenação</h4>
+                <p>Comunicados administrativos e gerais.</p>
+            </div>
+        </a>
+    </div>
+

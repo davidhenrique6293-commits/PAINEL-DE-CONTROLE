@@ -1,0 +1,503 @@
+<div style="position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:12000;"></div>
+<div class="modal" id="editContentModal" style="position:fixed;left:50%;top:6%;transform:translateX(-50%);width:880px;max-width:96%;background:#fff;padding:18px;border-radius:8px;box-shadow:0 8px 30px rgba(2,6,23,0.2);z-index:12001;">
+  <h3 style="margin-top:0;">Editar conteúdo - Provas</h3>
+  <form id="editContentForm" method="POST" action="/api/editar/provas">
+    <input type="hidden" name="content_id" value="{{ content['id'] }}">
+
+    <div style="display:flex;gap:12px;margin-bottom:8px;align-items:center;flex-wrap:wrap;">
+      <label style="flex:0 0 180px;min-width:140px;">Sala<br>
+        <input type="text" value="{{ content['sala'] }}" readonly style="width:100%;padding:8px;" />
+      </label>
+      <label style="flex:1 1 200px;min-width:160px;">Autor<br>
+        <input type="text" name="author" value="{{ content['author']|default('') }}" style="width:100%;padding:8px;" />
+      </label>
+      <label style="flex:0 0 180px;min-width:140px;">Matéria<br>
+        <input type="text" name="materia" value="{{ content['materia']|default('') }}" style="width:100%;padding:8px;" />
+      </label>
+    </div>
+
+    <div style="display:flex;gap:12px;margin-bottom:8px;align-items:center;flex-wrap:wrap;">
+      <label style="flex:1;min-width:220px;">Título<br>
+        <input type="text" name="title" value="{{ content['title']|default('') }}" required style="width:100%;padding:8px;" />
+      </label>
+      <label style="flex:0 0 180px;">Início<br>
+        <input type="date" name="start_date" value="{{ content['start_date']|default('') }}" style="width:100%;padding:8px;" />
+      </label>
+    </div>
+
+    
+
+    <div style="margin-bottom:12px;">
+      <label style="display:block;margin-bottom:6px;"><strong>Questões</strong></label>
+      <div id="questionsEditor" style="border:1px solid #e6eef8;padding:8px;border-radius:6px;max-height:360px;overflow:auto;background:#fbfdff"></div>
+      <div style="display:flex;gap:8px;margin-top:8px;justify-content:flex-end;">
+        <button type="button" id="addQuestionBtn" class="btn">+ Adicionar questão</button>
+      </div>
+      <textarea id="questionsJson" name="questions_json" rows="6" style="width:100%;padding:8px;font-family:monospace;margin-top:8px;display:none;">{% if content.get('questions') %}{{ content['questions']|safe }}{% else %}[]{% endif %}</textarea>
+    </div>
+
+    <div style="text-align:right;display:flex;gap:8px;justify-content:flex-end;">
+      <button type="button" class="btn" onclick="try{document.querySelector('[style*=\'z-index:12001\']').remove();document.querySelector('[style*=\'z-index:12000\']').remove();}catch(e){}">Cancelar</button>
+      <button type="button" id="saveChangesBtn" class="btn btn-primary">Salvar Alterações</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(function(){
+  try {
+    var form = document.getElementById('editContentForm');
+    var submitBtn = form.querySelector('[type="submit"]');
+    var backdrop = document.querySelector('[style*="rgba(0,0,0,0.4)"]');
+    var modal = document.getElementById('editContentModal');
+    var qta = document.getElementById('questionsJson');
+    var fmtBtn = document.getElementById('formatQuestionsBtn');
+    var addQuestionBtn = document.getElementById('addQuestionBtn');
+    var editor = document.getElementById('questionsEditor');
+
+    function uid() { return 'q_' + Math.random().toString(36).slice(2,9); }
+    // helper to strip HTML tags (used across functions)
+    function stripTags(html){ try{ var d = document.createElement('div'); d.innerHTML = html || ''; return d.textContent || d.innerText || ''; }catch(e){ return html || ''; } }
+
+    function showAlert(msg){ alert(msg); }
+
+    function renderChoiceInput(choiceValue){
+      var inp = document.createElement('input');
+      inp.type = 'text'; inp.value = choiceValue || '';
+      inp.style.padding = '6px'; inp.style.flex = '1';
+      inp.className = 'choice-input';
+      return inp;
+    }
+
+    function renderQuestionCard(qobj){
+      var id = uid();
+      var card = document.createElement('div');
+      card.className = 'question-card';
+      card.style.border = '1px solid #e2e8f0';
+      card.style.padding = '8px';
+      card.style.marginBottom = '8px';
+      card.dataset.qid = id;
+
+      var top = document.createElement('div'); top.style.display='flex'; top.style.gap='8px'; top.style.alignItems='center';
+      var number = document.createElement('div'); number.style.fontWeight='700'; number.textContent = '';
+      var typeSel = document.createElement('select');
+      var opt1 = document.createElement('option'); opt1.value='assinalar'; opt1.text='Assinalar';
+      var opt2 = document.createElement('option'); opt2.value='por_extenso'; opt2.text='Por extenso';
+      typeSel.appendChild(opt1); typeSel.appendChild(opt2);
+      typeSel.value = qobj && qobj.type ? qobj.type : 'assinalar';
+
+      var btnGroup = document.createElement('div'); btnGroup.style.marginLeft='auto'; btnGroup.style.display='flex'; btnGroup.style.gap='6px';
+      var upBtn = document.createElement('button'); upBtn.type='button'; upBtn.textContent='↑'; upBtn.title='Subir'; upBtn.className='btn';
+      var downBtn = document.createElement('button'); downBtn.type='button'; downBtn.textContent='↓'; downBtn.title='Descer'; downBtn.className='btn';
+      var removeBtn = document.createElement('button'); removeBtn.type='button'; removeBtn.textContent='Remover'; removeBtn.className='btn';
+      btnGroup.appendChild(upBtn); btnGroup.appendChild(downBtn); btnGroup.appendChild(removeBtn);
+      btnGroup.style.alignItems = 'center';
+      top.appendChild(number); top.appendChild(typeSel); top.appendChild(btnGroup);
+
+      var textArea = document.createElement('textarea'); textArea.rows=2; textArea.style.width='100%'; textArea.style.marginTop='8px'; textArea.style.padding='6px';
+      // helper to strip HTML tags for a clean textarea view
+      function stripTagsLocal(html){ try{ var d = document.createElement('div'); d.innerHTML = html || ''; return d.textContent || d.innerText || ''; }catch(e){ return html || ''; } }
+
+      var previewDiv = document.createElement('div');
+      previewDiv.className = 'question-preview';
+      previewDiv.style.marginTop = '8px';
+      previewDiv.style.padding = '6px';
+      previewDiv.style.background = '#fff';
+      previewDiv.style.borderRadius = '4px';
+      previewDiv.style.display = 'none';
+
+      var sourceLabel = document.createElement('div'); sourceLabel.style.marginTop = '8px'; sourceLabel.style.fontSize='13px'; sourceLabel.textContent = 'Fonte:';
+      var sourceInput = document.createElement('input'); sourceInput.type = 'text'; sourceInput.style.width = '100%'; sourceInput.style.padding = '6px'; sourceInput.style.marginTop = '6px'; sourceInput.className = 'source-input';
+      // points input
+      var pointsLabel = document.createElement('div'); pointsLabel.style.marginTop = '8px'; pointsLabel.style.fontSize='13px'; pointsLabel.textContent = 'Pontos:';
+      var pointsInput = document.createElement('input'); pointsInput.type = 'number'; pointsInput.step = '0.5'; pointsInput.min = '0'; pointsInput.style.width = '120px'; pointsInput.style.padding = '6px'; pointsInput.style.marginTop = '6px'; pointsInput.className = 'points-input';
+
+      var choicesContainer = document.createElement('div'); choicesContainer.style.marginTop='8px';
+
+      // Determine media and source from different possible formats
+      try {
+        var mediaHtml = '';
+        var extractedSource = '';
+        if (qobj) {
+          if (qobj.media) { mediaHtml = qobj.media; }
+          if (qobj.source) { extractedSource = qobj.source; }
+          // Always parse qobj.text to remove media nodes from the enunciado
+          if (qobj.text) {
+            var tmp = document.createElement('div'); tmp.innerHTML = qobj.text || '';
+            var mediaEls = Array.from(tmp.querySelectorAll('figure, img'));
+            // if we don't already have mediaHtml, extract from text
+            if (!mediaHtml && mediaEls.length) {
+              mediaHtml = mediaEls.map(function(el){ return el.outerHTML; }).join('');
+            }
+            var figcap = tmp.querySelector('figcaption');
+            if (figcap && !extractedSource) extractedSource = figcap.textContent || '';
+            // remove media nodes from tmp so enunciado remains clean
+            mediaEls.forEach(function(el){ el.remove(); });
+            var clean = tmp.textContent || tmp.innerText || '';
+            if (clean && !textArea.value) textArea.value = clean.trim();
+          }
+        }
+        if (!textArea.value && qobj) {
+          if (qobj.enunciado) {
+            textArea.value = qobj.enunciado;
+          } else if (qobj.text && !(/<img\b|<figure\b/i.test(qobj.text))) {
+            textArea.value = qobj.text;
+          }
+        }
+        if (mediaHtml) {
+          // ensure we store only one copy of mediaHtml and remove duplicates
+          try {
+            var tmpMed = document.createElement('div'); tmpMed.innerHTML = mediaHtml || '';
+            var imgs = Array.from(tmpMed.querySelectorAll('img'));
+            var figures = Array.from(tmpMed.querySelectorAll('figure'));
+            var seen = new Set();
+            var parts = [];
+            // prefer figures (keep figure outerHTML), dedupe by image src when available
+            figures.forEach(function(f){
+              try {
+                var img = f.querySelector('img');
+                var src = img ? (img.getAttribute('src') || img.src) : null;
+                var key = src || f.outerHTML;
+                if (!seen.has(key)) { seen.add(key); parts.push(f.outerHTML); }
+              } catch(e){ if (!seen.has(f.outerHTML)) { seen.add(f.outerHTML); parts.push(f.outerHTML); } }
+            });
+            // include standalone imgs not inside figure
+            imgs.forEach(function(i){
+              try {
+                var src = i.getAttribute('src') || i.src;
+                if (!src) return;
+                if (!seen.has(src)) { seen.add(src); parts.push(i.outerHTML); }
+              } catch(e){}
+            });
+
+            // remove matching img/figure tags from the enunciado text to avoid duplicate preview
+            try {
+              var taHtml = (qobj && qobj.text) ? qobj.text : '';
+              if (taHtml && seen.size) {
+                var ttmp = document.createElement('div'); ttmp.innerHTML = taHtml;
+                // remove figures/imgs with src in seen
+                Array.from(ttmp.querySelectorAll('figure')).forEach(function(f){
+                  try {
+                    var img = f.querySelector('img'); var s = img ? (img.getAttribute('src') || img.src) : null;
+                    if (s && seen.has(s)) f.remove();
+                  } catch(e){}
+                });
+                Array.from(ttmp.querySelectorAll('img')).forEach(function(i){
+                  try { var s = i.getAttribute('src') || i.src; if (s && seen.has(s)) i.remove(); } catch(e){}
+                });
+                var newText = ttmp.textContent || ttmp.innerText || '';
+                if (newText && !textArea.value) textArea.value = newText.trim();
+                // also update dataset text to help serialization logic
+                qobj.text = ttmp.innerHTML || newText;
+              }
+            } catch(e) { console.error('erro ao limpar enunciado de duplicatas', e); }
+
+            var finalMedia = parts.join('\n');
+            card.dataset.mediaHtml = finalMedia;
+            previewDiv.innerHTML = finalMedia;
+            previewDiv.style.display = finalMedia ? 'block' : 'none';
+          } catch(e) {
+            card.dataset.mediaHtml = mediaHtml;
+            previewDiv.innerHTML = mediaHtml;
+            previewDiv.style.display = 'block';
+          }
+        }
+        if (extractedSource) sourceInput.value = extractedSource;
+        // set points if provided on question object
+        try { if (qobj && typeof qobj.points !== 'undefined') { pointsInput.value = qobj.points; } else { pointsInput.value = 1; } } catch(e) { pointsInput.value = 1; }
+      } catch(e) { console.error('Erro ao extrair mídia/fonte:', e); }
+
+      // live update: when user edits enunciado mark modified but keep preview visible (media is separate)
+      textArea.addEventListener('input', function(){
+        try {
+          if (card.dataset.mediaHtml) {
+            textArea.dataset.modified = '1';
+            // keep preview visible even while editing the enunciado
+            previewDiv.style.display = 'block';
+          } else {
+            var v = textArea.value || '';
+            if (/<img\b|<figure\b/i.test(v)) { previewDiv.innerHTML = v; previewDiv.style.display = 'block'; }
+            else { previewDiv.innerHTML = ''; previewDiv.style.display = 'none'; }
+          }
+        } catch(e) { console.error(e); }
+      });
+
+      function refreshChoicesSection(){
+        choicesContainer.innerHTML = '';
+        if (typeSel.value === 'assinalar'){
+          var chosenLabel = document.createElement('div'); chosenLabel.style.marginBottom='6px'; chosenLabel.textContent='Alternativas:'; choicesContainer.appendChild(chosenLabel);
+          var list = document.createElement('div'); list.style.display='flex'; list.style.flexDirection='column'; list.style.gap='6px';
+          var choices = (qobj && qobj.choices) ? qobj.choices.slice() : ['',''];
+          var correctIdx = (qobj && typeof qobj.correct !== 'undefined') ? qobj.correct : 0;
+          choices.forEach(function(ch, idx){
+            var row = document.createElement('div'); row.style.display='flex'; row.style.gap='6px'; row.style.alignItems='center';
+            var radio = document.createElement('input'); radio.type='radio'; radio.name = id + '_correct'; radio.value = idx; if (idx===correctIdx) radio.checked=true;
+            var ci = renderChoiceInput(ch);
+            var del = document.createElement('button'); del.type='button'; del.textContent='X'; del.className='btn'; del.style.marginLeft='6px';
+            del.addEventListener('click', function(){ row.remove(); });
+            row.appendChild(radio); row.appendChild(ci); row.appendChild(del);
+            list.appendChild(row);
+          });
+          var addCh = document.createElement('button'); addCh.type='button'; addCh.textContent='+ Alternativa'; addCh.className='btn'; addCh.style.marginTop='6px';
+          addCh.addEventListener('click', function(){
+            var idx = list.children.length;
+            var row = document.createElement('div'); row.style.display='flex'; row.style.gap='6px'; row.style.alignItems='center';
+            var radio = document.createElement('input'); radio.type='radio'; radio.name = id + '_correct'; radio.value = idx;
+            var ci = renderChoiceInput('');
+            var del = document.createElement('button'); del.type='button'; del.textContent='X'; del.className='btn'; del.style.marginLeft='6px'; del.addEventListener('click', function(){ row.remove(); });
+            row.appendChild(radio); row.appendChild(ci); row.appendChild(del);
+            list.appendChild(row);
+          });
+          choicesContainer.appendChild(list); choicesContainer.appendChild(addCh);
+        } else {
+          var expectedLabel = document.createElement('div'); expectedLabel.style.marginBottom='6px'; expectedLabel.textContent='Resposta esperada (opcional):';
+          var expectedInp = document.createElement('input'); expectedInp.type='text'; expectedInp.style.width='100%'; expectedInp.style.padding='6px'; expectedInp.value = (qobj && qobj.expected) ? qobj.expected : '';
+          expectedInp.className = 'expected-input';
+          choicesContainer.appendChild(expectedLabel); choicesContainer.appendChild(expectedInp);
+        }
+      }
+
+      typeSel.addEventListener('change', function(){ qobj.type = typeSel.value; refreshChoicesSection(); });
+      removeBtn.addEventListener('click', function(){ card.remove(); updateQuestionNumbers(); });
+      upBtn.addEventListener('click', function(){
+        var prev = card.previousElementSibling;
+        if (prev) { editor.insertBefore(card, prev); updateQuestionNumbers(); }
+      });
+      downBtn.addEventListener('click', function(){
+        var next = card.nextElementSibling;
+        if (next) { editor.insertBefore(next, card); updateQuestionNumbers(); }
+      });
+
+      card.appendChild(top);
+      card.appendChild(textArea);
+      // show Fonte input when there is media or an extracted source; always show pontos input
+      try {
+        var hasMedia = !!(card.dataset.mediaHtml && String(card.dataset.mediaHtml).trim());
+        var hasSource = !!(sourceInput && sourceInput.value && String(sourceInput.value).trim());
+        if (hasMedia || hasSource) {
+          card.appendChild(sourceLabel);
+          card.appendChild(sourceInput);
+        }
+        // always append points control so user can edit points
+        var ptsWrap = document.createElement('div'); ptsWrap.style.marginTop = '6px'; ptsWrap.style.display = 'flex'; ptsWrap.style.alignItems = 'center'; ptsWrap.style.gap = '8px';
+        ptsWrap.appendChild(pointsLabel); ptsWrap.appendChild(pointsInput);
+        card.appendChild(ptsWrap);
+      } catch(e) { card.appendChild(sourceLabel); card.appendChild(sourceInput); card.appendChild(pointsLabel); card.appendChild(pointsInput); }
+      card.appendChild(previewDiv);
+      card.appendChild(choicesContainer);
+
+      if (!qobj) qobj = {};
+      refreshChoicesSection();
+
+      return card;
+    }
+
+    function updateQuestionNumbers(){
+      var cards = editor.querySelectorAll('.question-card');
+      cards.forEach(function(card, idx){
+        var num = card.querySelector('div'); if (num) num.textContent = (idx+1) + '.';
+      });
+    }
+
+    function loadFromJson(){
+      editor.innerHTML = '';
+      try {
+        var parsed = JSON.parse(qta.value || '[]');
+        if (!Array.isArray(parsed)) parsed = [];
+      } catch(e){ parsed = []; }
+      parsed.forEach(function(q){
+        var node = renderQuestionCard(q);
+        editor.appendChild(node);
+      });
+      // if no questions found, leave editor empty (user can add new ones)
+      // if (parsed.length === 0) { /* no-op */ }
+      updateQuestionNumbers();
+    }
+
+    if (addQuestionBtn) {
+      addQuestionBtn.addEventListener('click', function(){
+        // If the dynamic addQuestion modal exists on the page (created by add_content_provas), open it.
+        var dyn = document.getElementById('addQuestionModalDynamic');
+        if (dyn) {
+          // show dynamic modal and try to reset fields inside
+          dyn.style.display = 'block';
+          try {
+            var qType = dyn.querySelector('#questionTypeSelectDynamic'); if (qType) qType.value = 'assinalar';
+            var qText = dyn.querySelector('#questionTextDynamic'); if (qText) qText.value = '';
+            var choicesList = dyn.querySelector('#choicesListDynamic'); if (choicesList) choicesList.innerHTML = '';
+            var expected = dyn.querySelector('#expectedAnswerDynamic'); if (expected) expected.value = '';
+            var choicesContainer = dyn.querySelector('#choicesContainerDynamic'); if (choicesContainer) choicesContainer.style.display = 'block';
+            var expectedContainer = dyn.querySelector('#expectedAnswerContainerDynamic'); if (expectedContainer) expectedContainer.style.display = 'none';
+            // clear any leftover attachment preview or file input from previous invocations
+            try {
+              var ap = dyn.querySelector('#attachPreviewDynamic');
+              var ai = dyn.querySelector('#attachInputDynamic');
+              if (ap) ap.innerHTML = '';
+              if (ai) {
+                try { ai.value = ''; } catch(e) { try { ai.removeAttribute('value'); } catch(e2) {} }
+              }
+            } catch(e) { console.error('Erro ao limpar anexos do modal dinâmico:', e); }
+          } catch(e) { console.error('Erro ao abrir modal dinâmico de adicionar questão:', e); }
+        } else {
+          // fallback: create a new empty question card inline
+          editor.appendChild(renderQuestionCard({type:'assinalar', text:'', choices:['',''], correct:0}));
+          updateQuestionNumbers();
+        }
+      });
+    }
+
+    // Listen for questions added via the global add-question modal
+    document.addEventListener('provaQuestionAdded', function(ev){
+      try {
+        var q = ev && ev.detail ? ev.detail : null;
+        if (!q) return;
+        // normalize expected structure to avoid missing fields
+        if (!q.type) q.type = 'assinalar';
+        if (q.type === 'assinalar') {
+          if (!Array.isArray(q.choices) || q.choices.length === 0) q.choices = ['',''];
+          if (typeof q.correct === 'undefined') q.correct = 0;
+        } else {
+          if (typeof q.expected === 'undefined') q.expected = '';
+        }
+        // append asynchronously to avoid races with the dynamic modal hide/cleanup
+        setTimeout(function(){
+          try { editor.appendChild(renderQuestionCard(q)); updateQuestionNumbers(); } catch(e){ console.error('Erro ao anexar questão recebida:', e); }
+        }, 40);
+      } catch(e) { console.error('Erro ao receber provaQuestionAdded:', e); }
+    });
+
+    // carregar questões existentes no editor imediatamente
+    try { loadFromJson(); } catch(e) { console.error('Erro ao carregar questões iniciais:', e); }
+
+    function serializeEditorToJson(){
+      var arr = [];
+      var cards = editor.querySelectorAll('.question-card');
+      cards.forEach(function(card){
+        var q = {};
+        var sel = card.querySelector('select');
+        var hasExpected = !!card.querySelector('.expected-input');
+        var inferredType = (sel && sel.value) ? sel.value : (hasExpected ? 'por_extenso' : 'assinalar');
+        q.type = inferredType;
+        var ta = card.querySelector('textarea') || {};
+        var taVal = ta.value || '';
+        // media and source fields (if present)
+        var media = card.dataset.mediaHtml || '';
+        var sourceEl = card.querySelector('.source-input');
+        var sourceVal = sourceEl ? sourceEl.value || '' : '';
+        if (sourceVal) q.source = sourceVal;
+        if (media) q.media = media;
+        // points (if present)
+        var pointsEl = card.querySelector('.points-input');
+        try {
+          if (pointsEl) {
+            var pv = parseFloat(pointsEl.value);
+            q.points = (isNaN(pv) ? 1 : pv);
+          }
+        } catch(e) { q.points = 1; }
+        // store plain enunciado separately and also keep a backward-compatible HTML block in q.text
+        q.enunciado = taVal;
+        if (media) {
+          try { q.text = '<div>' + taVal + '</div>' + media; } catch(e) { q.text = taVal; }
+        } else {
+          q.text = taVal;
+        }
+        if (q.type === 'assinalar'){
+          q.choices = [];
+          var txts = Array.from(card.querySelectorAll('.choice-input'));
+          for (var i=0;i<txts.length;i++){
+            q.choices.push(txts[i].value || '');
+          }
+          var correct = 0; var rads = card.querySelectorAll('input[type=radio]');
+          for (var i=0;i<rads.length;i++){ if (rads[i].checked) { correct = i; break; } }
+          q.correct = correct;
+        } else {
+          var ei = card.querySelector('.expected-input'); q.expected = ei ? ei.value : '';
+        }
+        arr.push(q);
+      });
+      try { qta.value = JSON.stringify(arr, null, 2); } catch(e){ qta.value = '[]'; }
+      return arr;
+    }
+
+    if (fmtBtn) {
+      fmtBtn.addEventListener('click', function(){
+        try { serializeEditorToJson(); showAlert('Editor convertido para JSON e formatado.'); }
+        catch(e){ showAlert('Erro ao formatar: ' + e.message); }
+      });
+    }
+
+    function performSave(){
+      // serializar o editor para JSON antes de enviar
+      try {
+        serializeEditorToJson();
+        var parsed = JSON.parse(qta.value || '[]');
+      } catch(e) {
+        showAlert('JSON de questões inválido: ' + e.message);
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.dataset._orig = submitBtn.innerHTML;
+        submitBtn.innerHTML = 'Salvando...';
+      }
+
+      var fd = new FormData(form);
+      try { if (typeof fd.set === 'function') fd.set('questions_json', qta.value); else fd.append('questions_json', qta.value); } catch(e){ try{ fd.append('questions_json', qta.value); }catch(e){} }
+      var action = form.getAttribute('action');
+
+      fetch(action, {
+        method: 'POST',
+        body: fd,
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      })
+      .then(function(resp){ return resp.json(); })
+      .then(function(data){
+        if (data.ok) {
+          try { backdrop.remove(); } catch(e) {}
+          try { modal.remove(); } catch(e) {}
+          setTimeout(function(){ window.carregarConteudo('/conteudo/provas'); }, 500);
+        } else {
+          alert('Erro ao salvar: ' + (data.error || 'Erro desconhecido'));
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = submitBtn.dataset._orig || 'Salvar Alterações'; }
+        }
+      })
+      .catch(function(err){
+        console.error('Erro na requisição:', err);
+        alert('Erro ao salvar conteúdo: ' + err.message);
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = submitBtn.dataset._orig || 'Salvar Alterações'; }
+      });
+    }
+
+    // confirmation modal helper
+    function showSaveConfirmation(cb){
+      var ov = document.createElement('div'); ov.style.position='fixed'; ov.style.inset='0'; ov.style.background='rgba(0,0,0,0.4)'; ov.style.zIndex='13002'; ov.id='confirmOverlay';
+      var cm = document.createElement('div'); cm.style.position='fixed'; cm.style.left='50%'; cm.style.top='40%'; cm.style.transform='translate(-50%, -50%)'; cm.style.background='#fff'; cm.style.padding='14px'; cm.style.borderRadius='8px'; cm.style.boxShadow='0 8px 30px rgba(2,6,23,0.2)'; cm.style.zIndex='13003';
+      cm.innerHTML = '<div style="min-width:260px;">Confirma salvar as alterações?<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">\n  <button id="confirmCancel" class="btn">Cancelar</button>\n  <button id="confirmOk" class="btn btn-primary">Confirmar</button>\n</div></div>';
+      document.body.appendChild(ov); document.body.appendChild(cm);
+      function clean(){ try{ ov.remove(); }catch(e){} try{ cm.remove(); }catch(e){} }
+      cm.querySelector('#confirmCancel').addEventListener('click', function(){ clean(); });
+      cm.querySelector('#confirmOk').addEventListener('click', function(){ clean(); if (typeof cb === 'function') cb(); });
+    }
+
+    // wire up the visible save button to show confirmation
+    var saveBtnVisible = document.getElementById('saveChangesBtn');
+    if (saveBtnVisible){
+      saveBtnVisible.addEventListener('click', function(ev){
+        ev.preventDefault();
+        showSaveConfirmation(function(){ performSave(); });
+      });
+    }
+
+    if (form) {
+      form.addEventListener('submit', function(ev){ ev.preventDefault(); performSave(); });
+    }
+
+    if (backdrop) {
+      backdrop.addEventListener('click', function(){ try { backdrop.remove(); } catch(e) {} try { modal.remove(); } catch(e) {} });
+    }
+    window.addEventListener('keydown', function(e){ if (e.key === 'Escape') { try { backdrop.remove(); } catch(e2) {} try { modal.remove(); } catch(e2) {} } });
+  } catch(e) { console.error('Erro ao inicializar modal de edição (provas):', e); }
+})();
+</script>

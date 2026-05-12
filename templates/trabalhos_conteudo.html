@@ -1,0 +1,25 @@
+{% from 'content_layout.html' import render_contents %}
+{% include 'add_content_atividades.html'%}
+
+<section class="content-hero">
+    <div class="hero-inner">
+        <h2>Trabalhos</h2>
+        <p class="hero-sub">Projetos e trabalhos para sua sala ({{ sala }}).</p>
+    </div>
+</section>
+
+<section class="content-updates">
+    <div class="trabalhos-container">
+      <div class="page-header">
+        <h1>Trabalhos</h1>
+        <div class="filters">
+          <a class="btn active" href="/trabalhos">Trabalhos</a>
+          <a class="btn" href="/atividades">Atividades</a>
+        </div>
+      </div>
+
+      {% call render_contents(contents, sala, none) %}
+        <p>Não há trabalhos registrados no momento.</p>
+      {% endcall %}
+    </div>
+</section>

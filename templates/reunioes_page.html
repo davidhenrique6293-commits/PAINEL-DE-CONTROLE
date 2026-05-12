@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reuniões - {{ tipo }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="app-sidebar" id="sidebar">
+        <button class="menu-toggle" id="toggleBtn">☰</button>
+        <div class="brand">
+          <div class="brand-title">PAINEL DE CONTROLE</div>
+        </div>
+        <nav class="nav">
+          <a href="/inicio" class="nav-item">Início</a>
+          <a href="/atividades" class="nav-item">Atividades</a>
+          <a href="/aula" class="nav-item">Aula</a>
+          <a href="/reunioes" class="nav-item active">Reuniões</a>
+          <a href="/divulgacao" class="nav-item">Divulgação</a>
+          <a href="/eventos" class="nav-item">Eventos</a>
+        </nav>
+        <div class="sidebar-footer">
+          {% if session.get('is_admin') %}
+            {% if session.get('admin_cargo') and session.get('admin_cargo') == 'moderador' %}
+              <a href="#" class="side-salas" data-target="/admin/salas_ui">Salas</a>
+            {% endif %}
+          {% endif %}
+          <a href="#" data-target="{{ '/admin/settings' if session.get('is_admin') else '/conteudo/settings' }}" class="side-settings">Configurações</a>
+          <a href="/logout" class="logout-btn">Sair</a>
+        </div>
+      </aside>
+
+      <main class="app-main">
+        <header class="topbar">
+          <div class="topbar-center">Reuniões — {{ tipo }}</div>
+        </header>
+
+        <div id="main-content" class="reunioes-page">
+          <section class="page-header">
+            <h1>Reuniões — {{ tipo }}</h1>
+            <div class="filters">
+            </div>
+          </section>
+
+          <section class="trabalhos-container">
+            {% from 'content_layout.html' import render_contents %}
+            {% call render_contents(contents, sala, none) %}
+              <div class="no-results" style="padding:18px 0;color:#334155;">
+                <p style="margin:0;font-weight:800;">Nenhuma reunião encontrada</p>
+                <p style="margin:6px 0 0 0;color:#64748b;">Verifique se há reuniões para sua sala ou tente outra opção.</p>
+              </div>
+            {% endcall %}
+          </section>
+        </div>
+      </main>
+    </div>
+  <script src="{{ url_for('static', filename='admin_salas.js') }}"></script>
+
+    <script>window.IS_ADMIN = {{ 'true' if session.get('is_admin') else 'false' }};</script>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+  </body>
+  </html>

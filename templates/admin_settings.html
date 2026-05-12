@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Configurações - Administração</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="app-sidebar" id="sidebar">
+        <button class="menu-toggle" id="toggleBtn">☰</button>
+        <div class="brand">
+          <div class="brand-title">PAINEL DE CONTROLE</div>
+        </div>
+        <nav class="nav">
+          <a href="/inicio" class="nav-item">Início</a>
+          <a href="/atividades" class="nav-item">Atividades</a>
+          <a href="/aula" class="nav-item">Aula</a>
+          <a href="/reunioes" class="nav-item">Reuniões</a>
+          <a href="/divulgacao" class="nav-item">Divulgação</a>
+          <a href="/eventos" class="nav-item">Eventos</a>
+        </nav>
+        <div class="sidebar-footer">
+          {% if session.get('is_admin') %}
+            {% if session.get('admin_cargo') and session.get('admin_cargo') == 'moderador' %}
+              <a href="#" class="side-salas" data-target="/admin/salas_ui">Salas</a>
+            {% endif %}
+          {% endif %}
+          <a href="#" data-target="/admin/settings" class="side-settings">Configurações</a>
+          <a href="/logout" class="logout-btn">Sair</a>
+        </div>
+      </aside>
+
+      <main class="app-main">
+        <header class="topbar">
+          <div class="topbar-center">Configurações</div>
+          <div class="topbar-right" id="accountToggle" aria-haspopup="true" aria-expanded="false" role="button" tabindex="0">
+            <div class="user-bubble">
+              {% if avatar_url %}
+                <img src="{{ avatar_url }}" alt="avatar" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+              {% else %}
+                {% if user and (user.avatar_filename if user is not none else None) %}
+                  <img src="{{ url_for('static', filename='uploads/avatars/' ~ user.avatar_filename) }}" alt="avatar" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+                {% else %}
+                  {{ user.name[:1] if user and user.name else 'U' }}
+                {% endif %}
+              {% endif %}
+            </div>
+            <div class="user-meta">{{ user.name if user else 'Administrador' }}<br><small>{% if user.email %}{{ user.email }}{% endif %}</small></div>
+            <div class="account-menu" id="accountMenu" aria-hidden="true">
+              <div class="account-card">
+                  <div class="account-left">
+                  <div class="account-avatar">
+                    {% if avatar_url %}
+                      <img src="{{ avatar_url }}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+                    {% else %}
+                      {% if user and (user.avatar_filename if user is not none else None) %}
+                        <img src="{{ url_for('static', filename='uploads/avatars/' ~ user.avatar_filename) }}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+                      {% else %}
+                        {{ user.name[:1] if user and user.name else 'U' }}
+                      {% endif %}
+                    {% endif %}
+                  </div>
+                </div>
+                <div class="account-body">
+                  <div class="account-name">{{ user.name if user else 'Administrador' }}</div>
+                  <div class="account-email">{{ user.email if user and user.email else '' }}</div>
+                </div>
+                <div class="account-actions">
+                  <a href="#" data-target="/admin/settings" class="account-settings">Configurações</a>
+                  <a href="/logout" class="account-logout">Sair</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div class="settings-container">
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% set shown_any = false %}
+            {% for cat,msg in messages %}
+              {% if cat != 'admin' or session.get('is_admin') %}
+                <div class="settings-card" style="margin-bottom:12px; font-weight:700;">{{ msg }}</div>
+                {% set shown_any = true %}
+              {% endif %}
+            {% endfor %}
+          {% endwith %}
+
+          <div class="settings-grid">
+            <div class="settings-card settings-avatar">
+              <div class="settings-section">
+                <h3>Foto de perfil</h3>
+                {% if avatar_url %}
+                  <img src="{{ avatar_url }}" alt="avatar" style="width:220px;height:220px;border-radius:12px;object-fit:cover;display:block;">
+                {% else %}
+                  <div class="avatar-box">{{ user.name[:1] if user and user.name else 'U' }}</div>
+                {% endif %}
+              </div>
+              <div class="settings-section file-input">
+                <form id="avatarUploadForm" action="/admin/settings/avatar" method="post" enctype="multipart/form-data">
+                  <input id="avatarInput" type="file" name="avatar" accept="image/*">
+                  <div class="form-actions">
+                    <button class="btn primary" type="submit">Enviar nova foto</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <div>
+              <script src="{{ url_for('static', filename='admin_salas.js') }}"></script>
+              <div class="settings-card">
+                <div class="settings-section">
+                  <h3>Informações</h3>
+                  <form action="/admin/settings/name" method="post">
+                    <div class="form-row">
+                      <label class="form-label">Nome</label>
+                      <input class="form-input" name="name" value="{{ user.name if user else '' }}">
+                    </div>
+                    <div class="form-actions">
+                      <button class="btn primary" type="submit">Salvar nome</button>
+                    </div>
+                  </form>
+                </div>
+
+                <div class="settings-section">
+                  <h3>Senha</h3>
+                  <form action="/admin/settings/password" method="post">
+                    <div class="form-row">
+                      <label class="form-label">Senha atual</label>
+                      <input class="form-input" name="current_password" type="password">
+                    </div>
+                    <div class="form-row">
+                      <label class="form-label">Nova senha</label>
+                      <input class="form-input" name="new_password" type="password">
+                    </div>
+                    <div class="form-row">
+                      <label class="form-label">Confirmar nova senha</label>
+                      <input class="form-input" name="new_password2" type="password">
+                    </div>
+                    <div class="form-actions">
+                      <button class="btn primary" type="submit">Alterar senha</button>
+                    </div>
+                  </form>
+                </div>
+
+                <div class="settings-section">
+                  <h3>Contato</h3>
+                  <p style="margin:0 0 8px 0;">Aqui você poderá ver o email de contato quando eu (administrador) adicionar. Por enquanto deixe uma mensagem para contato:</p>
+                  <form action="#" method="post">
+                    <div class="form-row">
+                      <textarea name="mensagem_contato"></textarea>
+                    </div>
+                    <div class="form-actions">
+                      <button class="btn ghost" type="submit">Enviar (em breve)</button>
+                    </div>
+                  </form>
+                </div>
+                <div class="settings-section">
+                  <h3>Salas</h3>
+                  <p style="margin:0 0 8px 0;">Gerencie as salas disponíveis no sistema.</p>
+                  <div id="salas-list" style="margin-bottom:8px;">
+                    <ul id="salas-ul" style="list-style:none;padding-left:0;margin:0;">
+                      {% for s in allowed_salas %}
+                        <li data-name="{{ s }}">{{ s }} <button class="btn ghost small delete-sala" data-name="{{ s }}">Excluir</button></li>
+                      {% endfor %}
+                    </ul>
+                  </div>
+                  <form id="add-sala-form">
+                    <div class="form-row">
+                      <label class="form-label">Nome da sala</label>
+                      <input class="form-input" name="name" id="sala-name-input">
+                    </div>
+                    <div class="form-actions">
+                      <button class="btn primary" type="submit">Adicionar sala</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+      <script>
+        (function(){
+          function el(q){return document.querySelector(q)}
+          function elAll(q){return Array.from(document.querySelectorAll(q))}
+          var form = el('#add-sala-form');
+          var input = el('#sala-name-input');
+          var list = el('#salas-ul');
+          if(form){
+            form.addEventListener('submit', function(ev){
+              ev.preventDefault();
+              var name = (input.value||'').trim();
+              if(!name) return alert('Nome da sala é obrigatório');
+              fetch('/admin/salas', {method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body: new URLSearchParams({name: name})})
+                .then(r=>r.json()).then(function(j){
+                  if(j.ok){
+                    var li = document.createElement('li'); li.dataset.name = name; li.innerHTML = name + ' <button class="btn ghost small delete-sala" data-name="'+name+'">Excluir</button>';
+                    list.appendChild(li);
+                    input.value = '';
+                  } else {
+                    alert('Erro: ' + (j.error||'erro'));
+                  }
+                }).catch(function(e){ alert('Erro: '+e) });
+            });
+          }
+          document.addEventListener('click', function(ev){
+            var btn = ev.target.closest && ev.target.closest('.delete-sala');
+            if(!btn) return;
+            var name = btn.dataset.name;
+            if(!confirm('Confirma exclusão da sala "'+name+'"?')) return;
+            fetch('/admin/salas', {method:'DELETE', headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'}, body: JSON.stringify({name: name})})
+              .then(r=>r.json()).then(function(j){
+                if(j.ok){
+                  var li = btn.closest('li'); if(li) li.remove();
+                } else {
+                  alert('Erro: ' + (j.error||'erro'));
+                }
+              }).catch(function(e){ alert('Erro: '+e) });
+          });
+        })();
+          // --- AJAX upload para atualizar avatar imediatamente ---
+          try {
+            var avatarForm = document.querySelector('#avatarUploadForm');
+            var avatarInput = document.querySelector('#avatarInput');
+            function updateAvatars(url){
+              if(!url) return;
+              var bubble = document.querySelector('.user-bubble');
+              if(bubble){
+                bubble.innerHTML = '';
+                var img = document.createElement('img');
+                img.src = url;
+                img.alt = 'avatar';
+                img.style.width = '100%'; img.style.height = '100%'; img.style.objectFit = 'cover'; img.style.borderRadius = '50%';
+                bubble.appendChild(img);
+              }
+              var boxes = Array.from(document.querySelectorAll('.avatar-box, .account-avatar'));
+              boxes.forEach(function(b){
+                b.innerHTML = '';
+                var img2 = document.createElement('img');
+                img2.src = url;
+                img2.style.width = '100%'; img2.style.height = '100%'; img2.style.objectFit = 'cover';
+                img2.style.borderRadius = b.classList.contains('avatar-box') ? '12px' : '50%';
+                b.appendChild(img2);
+              });
+            }
+            if(avatarForm){
+              avatarForm.addEventListener('submit', function(ev){
+                ev.preventDefault();
+                var f = avatarInput && avatarInput.files && avatarInput.files[0];
+                if(!f) return alert('Selecione uma imagem');
+                var fd = new FormData(); fd.append('avatar', f);
+                fetch(avatarForm.action, {method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body: fd})
+                  .then(function(r){ return r.json(); })
+                  .then(function(j){
+                    if(j && j.ok && j.avatar_url){
+                      updateAvatars(j.avatar_url + ((j.avatar_url.indexOf('?')===-1)?'?v='+Date.now():'&v='+Date.now()));
+                    } else {
+                      alert('Erro ao enviar avatar: ' + (j && j.error ? j.error : 'erro'));
+                    }
+                  }).catch(function(e){ alert('Erro: '+e); });
+              });
+            }
+          } catch(e) { /* silencioso */ }
+      </script>
+  </body>
+</html>

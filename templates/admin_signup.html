@@ -1,0 +1,148 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Criação de Conta ADM</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <div class="signup-page">
+      <div class="signup-card">
+        <h1 class="title">Crie conta de Administrador</h1>
+
+        {% if error %}
+          <div class="alert">{{ error }}</div>
+        {% endif %}
+
+        <form id="adminSignupForm" method="post" action="{{ url_for('admin_signup') }}" novalidate>
+          <div class="row">
+            <label for="email">Email</label>
+            <input id="email" type="email" name="email" value="{{ email|default('') }}" required autofocus />
+            {% if field_errors and field_errors.email %}
+              <div class="field-error">{{ field_errors.email }}</div>
+            {% endif %}
+          </div>
+
+          <div class="row">
+            <label for="name">Nome</label>
+            <input id="name" type="text" name="name" value="{{ name|default('') }}" />
+          </div>
+
+          <div class="row two-cols">
+            <div>
+              <label for="password">Senha <small>(mín. 8 caracteres)</small></label>
+              <input id="password" type="password" name="password" minlength="8" required aria-describedby="pwdHelp" />
+              <div id="pwdHelp" class="hint">Use pelo menos 8 caracteres.</div>
+              {% if field_errors and field_errors.password %}
+                <div class="field-error">{{ field_errors.password }}</div>
+              {% endif %}
+            </div>
+            <div>
+              <label for="password2">Confirmar senha</label>
+              <input id="password2" type="password" name="password2" minlength="8" required />
+              {% if field_errors and field_errors.password2 %}
+                <div class="field-error">{{ field_errors.password2 }}</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="row two-cols admin-key-cargo">
+            <div>
+              <label for="cargo">Cargo</label>
+              <select id="cargo" name="cargo">
+                <option value="professor" {% if cargo == 'professor' %}selected{% endif %}>Professor</option>
+                <option value="coordenacao" {% if cargo == 'coordenacao' %}selected{% endif %}>Coordenação</option>
+                <option value="moderador" {% if cargo == 'moderador' or not cargo %}selected{% endif %}>Moderador</option>
+              </select>
+              {% if field_errors and field_errors.cargo %}
+                <div class="field-error">{{ field_errors.cargo }}</div>
+              {% endif %}
+            </div>
+            <div>
+              <label for="admin_key">Chave administrativa</label>
+              <input id="admin_key" name="admin_key" type="password" required />
+              {% if field_errors and field_errors.admin_key %}
+                <div class="field-error">{{ field_errors.admin_key }}</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="row options">
+            <button class="primary" type="submit">Criar conta ADM</button>
+          </div>
+        </form>
+
+        <p class="muted">Já tem conta? <a href="{{ url_for('admin_login') }}">Entrar</a></p>
+      </div>
+    </div>
+
+    <style>
+      /* Reuse basic styles from signup.html */
+      :root{--bg:#f3f6f8;--card:#ffffff;--accent:#2b6ef6;--muted:#6b7280}
+      html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; background:var(--bg); color:#111}
+      .signup-page{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px}
+      .signup-card{width:100%;max-width:760px;background:var(--card);box-shadow:0 6px 24px rgba(17,24,39,0.08);border-radius:12px;padding:28px}
+      .title{margin:0 0 12px 0;font-size:1.6rem}
+      .alert{background:#fff4f4;border:1px solid #ffd2d2;color:#b40d0d;padding:10px;border-radius:6px;margin-bottom:12px}
+      form .row{margin-bottom:12px}
+      label{display:block;font-size:0.9rem;color:var(--muted);margin-bottom:6px}
+      input[type=text],input[type=email],input[type=password]{width:100%;padding:10px 12px;border:1px solid #e6e9ee;border-radius:8px;background:#fff;box-sizing:border-box}
+      .two-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+      .admin-key-cargo{grid-template-columns:220px 1fr}
+      select, input[type=select]{width:100%;padding:10px 12px;border:1px solid #e6e9ee;border-radius:8px;background:#fff;box-sizing:border-box}
+      .hint{color:#6b7280;font-size:0.85rem;margin-top:6px}
+      .field-error{color:#b40d0d;font-size:0.85rem;margin-top:6px}
+      .options{display:flex;align-items:center;justify-content:flex-end}
+      button.primary{background:linear-gradient(180deg,var(--accent),#1f56d9);color:#fff;border:none;padding:10px 16px;border-radius:8px;cursor:pointer}
+    </style>
+
+    <script>
+      (function(){
+        var form = document.getElementById('adminSignupForm');
+        var pwd = document.getElementById('password');
+        var pwd2 = document.getElementById('password2');
+
+        if(form){
+          form.addEventListener('submit', function(ev){
+            var errors = [];
+            var emailEl = document.getElementById('email');
+            if(!emailEl || !emailEl.value.trim()){
+              errors.push('Preencha o email');
+            }
+            if(pwd && pwd.value.length < 8){
+              errors.push('Senha muito curta (mínimo 8)');
+            }
+            if(pwd && pwd2 && pwd.value !== pwd2.value){
+              errors.push('As senhas não coincidem');
+            }
+            var keyEl = document.getElementById('admin_key');
+            if(!keyEl || !keyEl.value.trim()){
+              errors.push('Chave administrativa necessária');
+            }
+            if(errors.length){
+              ev.preventDefault();
+              alert(errors.join('\n'));
+              return false;
+            }
+          });
+
+          // update admin_key label to indicate selected cargo
+          var cargoEl = document.getElementById('cargo');
+          var adminKeyLabel = document.querySelector('label[for="admin_key"]');
+          function updateAdminKeyLabel(){
+            try{
+              var cargoText = cargoEl.options[cargoEl.selectedIndex].text || cargoEl.value || '';
+              if(adminKeyLabel){
+                adminKeyLabel.textContent = 'Chave administrativa — ' + cargoText;
+              }
+            }catch(e){ }
+          }
+          if(cargoEl){
+            cargoEl.addEventListener('change', updateAdminKeyLabel);
+            updateAdminKeyLabel();
+          }
+        }
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,87 @@
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% set shown_any = false %}
+  {% for cat,msg in messages %}
+    {% if cat != 'admin' or session.get('is_admin') %}
+      {% if not shown_any %}
+        <div class="settings-container">
+      {% endif %}
+      <div class="settings-card" style="margin-bottom:12px; font-weight:700;">{{ msg }}</div>
+      {% set shown_any = true %}
+    {% endif %}
+  {% endfor %}
+  {% if shown_any %}</div>{% endif %}
+{% endwith %}
+
+<div class="settings-container">
+  <div class="settings-grid">
+    <div class="settings-card settings-avatar">
+      <div class="settings-section">
+        <h3>Foto de perfil</h3>
+        {% if avatar_url %}
+          <img src="{{ avatar_url }}" alt="avatar" style="width:220px;height:220px;border-radius:12px;object-fit:cover;display:block;">
+        {% else %}
+          <div class="avatar-box">{{ user.name[:1] if user and user.name else 'U' }}</div>
+        {% endif %}
+      </div>
+      <div class="settings-section file-input">
+        <form action="{{ '/admin/settings/avatar' if session.get('is_admin') else '/settings/avatar' }}" method="post" enctype="multipart/form-data">
+          <input type="file" name="avatar" accept="image/*">
+          <div class="form-actions">
+            <button class="btn primary" type="submit">Enviar nova foto</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div>
+      <div class="settings-card">
+        <div class="settings-section">
+          <h3>Informações</h3>
+          <form action="{{ '/admin/settings/name' if session.get('is_admin') else '/settings/name' }}" method="post">
+            <div class="form-row">
+              <label class="form-label">Nome</label>
+              <input class="form-input" name="name" value="{{ user.name if user else '' }}">
+            </div>
+            <div class="form-actions">
+              <button class="btn primary" type="submit">Salvar nome</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="settings-section">
+          <h3>Senha</h3>
+          <form action="{{ '/admin/settings/password' if session.get('is_admin') else '/settings/password' }}" method="post">
+            <div class="form-row">
+              <label class="form-label">Senha atual</label>
+              <input class="form-input" name="current_password" type="password">
+            </div>
+            <div class="form-row">
+              <label class="form-label">Nova senha</label>
+              <input class="form-input" name="new_password" type="password">
+            </div>
+            <div class="form-row">
+              <label class="form-label">Confirmar nova senha</label>
+              <input class="form-input" name="new_password2" type="password">
+            </div>
+            <div class="form-actions">
+              <button class="btn primary" type="submit">Alterar senha</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="settings-section">
+          <h3>Contato</h3>
+          <p style="margin:0 0 8px 0;">Aqui você poderá ver o email de contato quando eu (administrador) adicionar. Por enquanto deixe uma mensagem para contato:</p>
+          <form action="#" method="post">
+            <div class="form-row">
+              <textarea name="mensagem_contato"></textarea>
+            </div>
+            <div class="form-actions">
+              <button class="btn ghost" type="submit">Enviar (em breve)</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

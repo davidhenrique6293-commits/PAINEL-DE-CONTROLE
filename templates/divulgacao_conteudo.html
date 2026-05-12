@@ -1,0 +1,33 @@
+{% from 'content_layout.html' import render_contents %}
+{% include 'add_content_divulgacao.html' %}
+
+<section class="content-hero">
+    <div class="hero-inner">
+        <h2>Divulgação</h2>
+        <p class="hero-sub">Avisos públicos, campanhas e materiais divulgáveis.</p>
+    </div>
+</section>
+
+<section class="content-cards">
+    <div class="cards-grid" role="list">
+        <div class="card" role="listitem" data-href="/conteudo/divulgacao?tipo=escola" tabindex="0">
+            <div class="icon">📣</div>
+            <div class="card-body">
+                <h4>Para toda a escola</h4>
+                <p>Anúncios e campanhas abertas a todos.</p>
+            </div>
+        </div>
+
+        <div class="card" role="listitem" data-href="/conteudo/divulgacao?tipo=turma" tabindex="0">
+            <div class="icon">🗂️</div>
+            <div class="card-body">
+                <h4>Para a sua turma</h4>
+                <p>Materiais e avisos específicos da sala {{ sala }}.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+
+

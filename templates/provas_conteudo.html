@@ -1,0 +1,99 @@
+{% from 'content_layout.html' import render_contents %}
+
+<section class="content-hero">
+    <div class="hero-inner">
+        <h2>Provas</h2>
+        <p class="hero-sub">Provas e avaliações para sua sala ({{ sala }}).</p>
+    </div>
+</section>
+
+<section class="content-updates">
+    <div class="provas-container">
+      <div class="page-header" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <h1>Provas</h1>
+        {% if not session.get('is_admin') %}
+          <div style="flex:0 0 auto;">
+            <button id="viewResultBtn" class="btn" style="padding:8px 14px;border-radius:8px;background:linear-gradient(90deg,#7c3aed,#5b21b6);color:#fff;border:none;cursor:pointer;">Ver Resultado</button>
+          </div>
+        {% endif %}
+      </div>
+
+      {% call render_contents(contents, sala, none) %}
+        <p>Não há provas registradas no momento.</p>
+      {% endcall %}
+    </div>
+</section>
+
+
+{% if not session.get('is_admin') %}
+<div id="resultModal" style="display:none;position:fixed;left:50%;top:18%;transform:translateX(-50%);width:640px;max-width:95%;background:#fff;border-radius:10px;box-shadow:0 12px 40px rgba(2,6,23,0.25);z-index:16000;padding:18px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+    <h3 style="margin:0">Seus Resultados</h3>
+    <button id="closeResultModal" class="btn" style="background:transparent;border:none;font-size:18px;cursor:pointer">✕</button>
+  </div>
+  <div id="resultModalBody" style="min-height:80px;max-height:60vh;overflow:auto;padding-top:6px;color:#0f172a">
+    <div style="color:#64748b">Buscando resultados...</div>
+  </div>
+  <div style="display:flex;justify-content:flex-end;margin-top:12px;gap:8px">
+    <button id="resultCloseBtn" class="btn">Fechar</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  try{
+    var btn = document.getElementById('viewResultBtn');
+    var modal = document.getElementById('resultModal');
+    var modalBody = document.getElementById('resultModalBody');
+    var close = document.getElementById('closeResultModal');
+    var close2 = document.getElementById('resultCloseBtn');
+
+    function showModal(){ modal.style.display = 'block'; }
+    function hideModal(){ modal.style.display = 'none'; }
+
+    function renderResults(list){
+      if (!list || list.length === 0){ modalBody.innerHTML = '<div style="color:#64748b">Nenhum resultado disponível no momento.</div>'; return; }
+      var out = ['<div style="display:flex;flex-direction:column;gap:10px">'];
+      list.forEach(function(it){
+        out.push('<div style="padding:10px;border-radius:8px;background:#f8fafc;border:1px solid #eef2ff;display:flex;justify-content:space-between;align-items:center">');
+        out.push('<div style="flex:1"><strong style="font-size:15px;color:#0f172a">' + (it.title || 'Prova') + '</strong>');
+        if (it.content_id) out.push('<div style="font-size:13px;color:#64748b;margin-top:6px">ID: ' + it.content_id + '</div>');
+        out.push('</div>');
+        // right column: score and abrir button below
+        var scoreText = (it.score !== undefined && it.score !== null ? it.score : '—');
+        var btnHtml = '';
+        if (it.content_id){
+          btnHtml = '<div style="margin-top:6px;text-align:right"><button type="button" class="open-review-btn btn" data-cid="' + (it.content_id) + '" data-acc="' + (it.account_id || '') + '" style="padding:6px 10px;border-radius:6px;font-size:13px;">Abrir</button></div>';
+        }
+        out.push('<div style="margin-left:12px;text-align:right"><div style="font-weight:800;color:#111">' + scoreText + '</div>' + btnHtml + '</div>');
+        out.push('</div>');
+      });
+      out.push('</div>');
+      modalBody.innerHTML = out.join('');
+
+      // ligar handlers dos botões Abrir
+      try{
+        var btns = modalBody.querySelectorAll('.open-review-btn');
+        Array.prototype.forEach.call(btns, function(b){
+          b.addEventListener('click', function(ev){ ev && ev.preventDefault(); try{ hideModal(); }catch(_){}; var cid = b.getAttribute('data-cid') || ''; var acc = b.getAttribute('data-acc') || ''; var path2 = '/conteudo/' + encodeURIComponent(cid) + '/detalhes?review_account=' + encodeURIComponent(acc); if (typeof window.carregarConteudo === 'function') { window.carregarConteudo(path2); } else { window.location.href = path2; } });
+        });
+      }catch(e){ console.error('bind open-review handlers', e); }
+    }
+
+    function fetchResults(){
+      modalBody.innerHTML = '<div style="color:#64748b">Buscando resultados...</div>';
+      fetch('/api/minhas/notas', { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(function(r){ if (!r.ok) throw r; return r.json(); })
+        .then(function(js){ if (js && Array.isArray(js)) { renderResults(js); } else if (js && js.results) { renderResults(js.results); } else { modalBody.innerHTML = '<div style="color:#64748b">Nenhum resultado retornado.</div>'; } })
+        .catch(function(err){ console.error('fetch notas error', err); modalBody.innerHTML = '<div style="color:#64748b">Não foi possível obter resultados. Tente novamente mais tarde.</div>'; });
+    }
+
+    if (btn){
+      btn.addEventListener('click', function(){ showModal(); fetchResults(); });
+    }
+    if (close) close.addEventListener('click', hideModal);
+    if (close2) close2.addEventListener('click', hideModal);
+  }catch(e){ console.error('result modal init error', e); }
+})();
+</script>
+{% endif %}

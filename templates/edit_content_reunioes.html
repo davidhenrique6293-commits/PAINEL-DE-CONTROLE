@@ -1,0 +1,117 @@
+{% if session.get('is_admin') %}
+  <div style="margin:12px 0;">
+    <button onclick="history.back(); return false;" class="btn btn-secondary">← Voltar</button>
+  </div>
+
+  <div id="editContentModal" class="modal" role="dialog" aria-hidden="false" style="display:block;position:static;">
+    <div class="modal-panel" role="document" style="position:static;transform:none;width:100%;max-width:760px;margin:0 auto;">
+      <h3 style="margin-top:0;">Editar conteúdo - Reuniões</h3>
+      <form id="editContentForm" method="POST" action="/api/editar/reunioes">
+        <input type="hidden" name="content_id" value="{{ content['id'] }}">
+        
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <label style="flex:1 1 200px;">Sala<br>
+            <select name="sala" disabled style="width:100%;padding:8px;background:#f5f5f5;cursor:not-allowed;">
+              <option value="{{ content['sala'] }}" selected>{{ content['sala'] }}</option>
+            </select>
+          </label>
+          <label style="flex:1 1 200px;">Tipo<br>
+            <select id="categorySelect" name="category" disabled style="width:100%;padding:8px;background:#f5f5f5;cursor:not-allowed;">
+              <option value="reunioes" selected>Reuniões</option>
+            </select>
+          </label>
+          <label style="flex:1 1 200px;">Subtipo<br>
+            <select name="subkind" disabled style="width:100%;padding:8px;background:#f5f5f5;cursor:not-allowed;">
+              <option value="{{ content['subkind']|default('') }}" selected>
+                {% if content['subkind'] == 'turma' %}Reuniões (Turma){% elif content['subkind'] == 'coordenacao' %}Reuniões (Coordenação){% else %}{{ content['subkind'] }}{% endif %}
+              </option>
+            </select>
+          </label>
+        </div>
+        
+        <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;align-items:flex-start;">
+          <label style="flex:0 0 220px">Autor<br>
+            <input type="text" name="author" value="{{ content['author']|default('') }}" placeholder="Nome do responsável" style="width:100%;padding:8px;" />
+          </label>
+          <label style="flex:1;min-width:200px;">Título<br>
+            <input type="text" name="title" value="{{ content['title']|default('') }}" required style="width:100%;padding:8px;" />
+          </label>
+          <label style="flex:0 0 220px">Data da Reunião<br>
+            <input type="date" name="start_date" value="{{ content['start_date']|default('') }}" style="width:100%;padding:8px;" />
+          </label>
+        </div>
+        
+        <div style="margin-bottom:12px;">
+          <label>Especificações / Descrição<br>
+            <textarea name="body" rows="6" style="width:100%;padding:8px;">{{ content['body']|default('') }}</textarea>
+          </label>
+        </div>
+        
+        <div style="text-align:right;display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" id="closeEditContentBtn" class="btn" onclick="history.back(); return false;">Cancelar</button>
+          <button type="submit" id="submitEditContentBtn" class="btn btn-primary">Salvar Alterações</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      try {
+        var form = document.getElementById('editContentForm');
+        var submitBtn = document.getElementById('submitEditContentBtn');
+
+        // Submissão do formulário
+        if (form) {
+          form.addEventListener('submit', function(ev){
+            ev.preventDefault();
+            
+            if (submitBtn) {
+              submitBtn.disabled = true;
+              submitBtn.dataset._orig = submitBtn.innerHTML;
+              submitBtn.innerHTML = 'Salvando...';
+            }
+
+            var fd = new FormData(form);
+            var action = form.getAttribute('action');
+
+            fetch(action, {
+              method: 'POST',
+              body: fd,
+              credentials: 'same-origin',
+              headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            })
+            .then(function(resp){ return resp.json(); })
+            .then(function(data){
+              if (data.ok) {
+                alert('Conteúdo atualizado com sucesso!');
+                // Redirecionar para página de reuniões após sucesso
+                setTimeout(function(){
+                  window.location.href = '/conteudo/reunioes';
+                }, 500);
+              } else {
+                alert('Erro ao salvar: ' + (data.error || 'Erro desconhecido'));
+                if (submitBtn) {
+                  submitBtn.disabled = false;
+                  submitBtn.innerHTML = submitBtn.dataset._orig || 'Salvar Alterações';
+                }
+              }
+            })
+            .catch(function(err){
+              console.error('Erro na requisição:', err);
+              alert('Erro ao salvar conteúdo: ' + err.message);
+              if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = submitBtn.dataset._orig || 'Salvar Alterações';
+              }
+            });
+          });
+        }
+      } catch(e) {
+        console.error('Erro ao inicializar página de edição:', e);
+      }
+    })();
+  </script>
+{% else %}
+  <p>Acesso negado. Apenas administradores podem editar conteúdos.</p>
+{% endif %}
